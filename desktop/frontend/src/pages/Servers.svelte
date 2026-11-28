@@ -60,7 +60,10 @@
     selKind = kind;
     selected = id;
   }
-  const initial = (name: string) => (name.trim()[0] ?? "?").toUpperCase();
+  /** A hop's country: Amnezia's location, or the country of the server's address ("" when unknown). */
+  const hopCC = (h: engine.HopInfo) =>
+    h.kind === "amnezia" ? (h.country ?? "") : (store.servers.find((s) => s.id === h.server)?.host_country ?? "");
+  const onlyAmnezia = (c: engine.ChainInfo) => (c.hops ?? []).length > 0 && (c.hops ?? []).every((h) => h.kind === "amnezia");
   /** The chain's protocols, e.g. "VLESS · Trojan". */
   const protos = (c: engine.ChainInfo) =>
     [...new Set((c.hops ?? []).filter((h) => h.protocol).map((h) => (h.protocol === "shadowsocks" ? "SS" : h.protocol!.toUpperCase())))].join(" · ");
@@ -119,17 +122,17 @@
               {@const on = c.active && !st?.server_id}
               <button class="li" class:active={on} class:sel={selKind === "chain" && selected === c.id}
                 onclick={() => pick("chain", c.id)} ondblclick={() => !c.error && connectChain(c.id)}>
-                <span class="av" class:avon={on}>{#if on}<Icon name="check" size={18} />{:else}{initial(c.name)}{/if}</span>
                 <span class="grow txt">
-                  <span class="ellipsis nm">{c.name}</span>
+                  <span class="row nowrap">{#if on}<Icon name="check" size={16} />{/if}<span class="ellipsis nm">{c.name}</span></span>
                   <span class="sub">
                     {#each c.hops ?? [] as h, i}
                       {#if i > 0}<span class="dim">→</span>{/if}
                       {#if h.missing}<span class="warnc">{t("hop_missing")}</span>
-                      {:else if h.country}<span class="cc">{h.country.toUpperCase()}</span>
-                      {:else}<span class="ellipsis hn">{h.kind === "amnezia" ? "Amnezia" : h.name}</span>{/if}
+                      {:else if hopCC(h)}<span class="cc">{hopCC(h).toUpperCase()}</span>
+                      {:else}<span class="ccdot" title={h.name}></span>{/if}
                     {/each}
-                    {#if protos(c)}<span class="dim pr">{protos(c)}</span>{/if}
+                    {#if onlyAmnezia(c)}<span class="dim pr">{countryName(c.hops?.[0]?.country ?? "") || "Amnezia"}</span>
+                    {:else if protos(c)}<span class="dim pr">{protos(c)}</span>{/if}
                     {#if c.error}<span class="warnc">· {t("chain_cannot_run")}</span>{/if}
                   </span>
                 </span>
@@ -266,12 +269,14 @@
   .li.active { background: var(--primary-c); color: var(--on-primary-c); }
   .li2.active { color: var(--primary); }
   .sel { outline: 2px solid var(--primary); outline-offset: -2px; }
-  .av { width: 36px; height: 36px; flex: none; border-radius: 18px; background: var(--secondary-c); color: var(--on-secondary-c); display: grid; place-items: center; font-weight: 600; }
-  .av.avon { background: var(--primary); color: var(--on-primary); }
+  /* An unknown country: a grey dot where the code would be. */
+  .ccdot { display: inline-grid; place-items: center; width: 22px; height: 16px; border-radius: 4px; background: var(--s-highest); }
+  .ccdot::after { content: ""; width: 4px; height: 4px; border-radius: 2px; background: var(--outline); }
+  /* Pills on the selected (primary container) row: a light tint of its text colour, readable in both themes. */
+  .li.active :global(.pill), .li.active :global(.ping) { background: color-mix(in srgb, var(--on-primary-c) 14%, transparent); color: var(--on-primary-c); }
   .txt { display: grid; gap: 4px; min-width: 0; }
   .nm { font-size: 15px; font-weight: 500; }
   .sub { display: flex; gap: 4px; align-items: center; font-size: 12px; flex-wrap: wrap; min-width: 0; }
-  .hn { max-width: 140px; }
   .pr { margin-left: 4px; }
   .hicon { width: 32px; height: 32px; flex: none; border-radius: 10px; background: var(--s-high); color: var(--muted); display: grid; place-items: center; }
   .hicon.amz { background: var(--tertiary-c); color: var(--on-tertiary-c); }

@@ -79,4 +79,8 @@
   .grow { flex: 1; }
   .main { margin: 12px 12px 12px 0; background: var(--surface); border-radius: var(--r-island); padding: 28px 32px 20px; overflow: auto; min-width: 0; min-height: 0; }
   .main.fill { display: grid; }
+  /* Pages fade and rise in when opened instead of appearing at once (D43). */
+  .main > :global(*) { animation: pagein 180ms cubic-bezier(0.2, 0, 0, 1); }
+  @keyframes pagein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .main > :global(*) { animation: none; } }
 </style>

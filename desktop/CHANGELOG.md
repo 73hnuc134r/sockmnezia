@@ -4,6 +4,14 @@ Each `## <version>` section becomes the GitHub release notes for the `desktop-v<
 (`tool/changelog.sh <version> desktop`). The Android app has its own changelog (`CHANGELOG.md`). Write for people
 using the app.
 
+## 0.1.5
+
+- Pages fade in when you switch between them.
+- Servers & chains: untested servers show no ping instead of "— ms"; failures are less loud; chains show each
+  hop's country (a grey dot when unknown) and an Amnezia-only chain its location; no more letter avatars;
+  readable labels on the selected chain.
+- Shadowsocks no longer gets a red "NONE" (it encrypts by itself).
+
 ## 0.1.4
 
 - New Material 3 look, the same as the Android app: teal colours (light and dark follow the system), a navigation
