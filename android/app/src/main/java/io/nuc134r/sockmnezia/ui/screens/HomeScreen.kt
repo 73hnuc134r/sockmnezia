@@ -47,6 +47,13 @@ import io.nuc134r.sockmnezia.health.Severity
 import io.nuc134r.sockmnezia.health.evaluate
 import io.nuc134r.sockmnezia.health.worstActionable
 import io.nuc134r.sockmnezia.ui.ChainStepper
+import io.nuc134r.sockmnezia.ui.ThumbDock
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.fillMaxSize
 import io.nuc134r.sockmnezia.ui.GroupRow
 import io.nuc134r.sockmnezia.ui.HopState
 import io.nuc134r.sockmnezia.ui.Island
@@ -79,7 +86,7 @@ fun HomeScreen(nav: NavController) {
     val snackbar = LocalSnackbar.current
     val status by Core.status.collectAsState()
     val revision by Core.revision.collectAsState()
-    var countries by remember { mutableStateOf(emptyList<Country>()) }
+    var countries by remember { mutableStateOf(Core.lastCountries) }
     var health by remember { mutableStateOf(Severity.OK) }
     var busy by remember { mutableStateOf(false) }
 
@@ -102,24 +109,27 @@ fun HomeScreen(nav: NavController) {
         DeviceStateReader.unusedRestrictions(ctx) { u -> health = evaluate(DeviceStateReader.read(ctx, u)).worstActionable() }
         onPauseOrDispose { }
     }
-    var servers by remember { mutableStateOf(emptyList<io.nuc134r.sockmnezia.core.OwnServer>()) }
+    var servers by remember { mutableStateOf(Core.lastServers) }
     LaunchedEffect(revision) { runCatching { servers = Core.ownServers() } }
 
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 8.dp)) {
-        status.lastError?.takeIf { !status.running }?.let {
-            Island { TipRow(errorText(ctx, it), warn = true) }
+    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 8.dp)) {
+        val lastError = status.lastError?.takeIf { !status.running }
+        AnimatedVisibility(lastError != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+            lastError?.let { Island { TipRow(errorText(ctx, it), warn = true) } }
         }
-        if (status.authFailures > 0) {
+        AnimatedVisibility(status.authFailures > 0, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             Island { TipRow(pluralStringResource(R.plurals.auth_failures, status.authFailures.toInt(), status.authFailures.toInt()), warn = true) }
         }
 
         // The active chain (or single server): name, then the hops with country, ping and pills.
-        Section(stringResource(R.string.active_chain)) {
+        Section(stringResource(if (status.serverId != null) R.string.active_server else R.string.active_chain)) {
             if (status.chainId == null && status.serverId == null) {
                 Hint(stringResource(R.string.chain_none))
                 FilledTonalButton(onClick = { nav.navigate(Routes.chain(Routes.NEW)) }) { Text(stringResource(R.string.chain_new)) }
             } else {
-                Text(status.chainName ?: stringResource(R.string.chain), style = MaterialTheme.typography.titleLarge)
+                // A single server is its one hop; only a chain gets a title.
+                if (status.chainId != null) Text(status.chainName ?: stringResource(R.string.chain), style = MaterialTheme.typography.titleLarge)
                 ChainStepper(status.hops, Modifier.padding(top = 4.dp)) { i ->
                     val h = status.hops[i]
                     val last = servers.firstOrNull { it.id == h.server }?.last
@@ -141,7 +151,7 @@ fun HomeScreen(nav: NavController) {
             }
         }
 
-        if (status.running) {
+        AnimatedVisibility(status.running, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TrafficTile("↑ " + stringResource(R.string.stats_sent), formatBytes(status.up), Modifier.weight(1f))
                 TrafficTile("↓ " + stringResource(R.string.stats_received), formatBytes(status.down), Modifier.weight(1f))
@@ -199,6 +209,8 @@ fun HomeScreen(nav: NavController) {
                 }
             }
         }
+    }
+    ThumbDock(nav)
     }
 }
 

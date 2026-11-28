@@ -1,5 +1,6 @@
 package io.nuc134r.sockmnezia.ui
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,6 +16,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,6 +48,7 @@ fun Island(
             .padding(horizontal = 12.dp, vertical = 6.dp)
             .clip(RoundedCornerShape(28.dp))
             .background(LocalLevels.current.island)
+            .animateContentSize()
             .padding(start = 8.dp, end = 8.dp, top = if (title != null || trailing != null) 14.dp else 8.dp, bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(GroupGap),
     ) {
@@ -134,8 +138,16 @@ fun CountryCode(code: String, modifier: Modifier = Modifier, container: Color = 
     )
 }
 
-/** Country and ping in one pill: "[NL] 118 ms". [text] replaces the ping (e.g. a city or "Unreachable");
- * [failed] paints it in the error colours. Nothing is drawn when there is neither a country nor a value. */
+/** Neutral and "on the selected row" pill colours. On a selected (primary container) row pills are a light tint of
+ * the row's text colour, so they stay readable in both themes. */
+@Composable
+fun neutralPill(onPrimary: Boolean): Pair<Color, Color> =
+    if (onPrimary) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.14f) to MaterialTheme.colorScheme.onPrimaryContainer
+    else LocalLevels.current.pill to MaterialTheme.colorScheme.onSurfaceVariant
+
+/** Country and ping in one pill: "[NL] 118 ms". [text] replaces the ping (e.g. a country name or "failed");
+ * [failed] tints it red (dimmed, so a list of failures doesn't shout). Nothing is drawn when there is neither a
+ * country nor a value. */
 @Composable
 fun CountryPing(country: String?, ms: Long?, modifier: Modifier = Modifier, failed: Boolean = false, text: String? = null, onPrimary: Boolean = false) {
     val label = text ?: when {
@@ -144,24 +156,25 @@ fun CountryPing(country: String?, ms: Long?, modifier: Modifier = Modifier, fail
         else -> null
     }
     if (country.isNullOrBlank() && label == null) return
-    val bg = when {
-        failed -> MaterialTheme.colorScheme.errorContainer
-        onPrimary -> Color.White.copy(alpha = 0.6f)
-        else -> MaterialTheme.colorScheme.surfaceContainerHigh
-    }
-    val fg = when {
-        failed -> MaterialTheme.colorScheme.onErrorContainer
-        onPrimary -> MaterialTheme.colorScheme.onPrimaryContainer
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
+    val (nbg, nfg) = neutralPill(onPrimary)
+    val bg = if (failed) MaterialTheme.colorScheme.error.copy(alpha = 0.16f) else nbg
+    val fg = if (failed) MaterialTheme.colorScheme.error else nfg
     Row(
-        modifier.background(bg, RoundedCornerShape(8.dp)).padding(start = if (country.isNullOrBlank()) 8.dp else 4.dp, end = 8.dp, top = 3.dp, bottom = 3.dp),
+        modifier.background(bg, RoundedCornerShape(8.dp)).padding(start = if (country.isNullOrBlank()) 8.dp else 4.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (!country.isNullOrBlank()) CountryCode(country)
         if (label != null) Text(label, color = fg, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
     }
+}
+
+/** A country we don't know: a small grey dot in place of the code. */
+@Composable
+fun UnknownCountry(modifier: Modifier = Modifier) {
+    Box(
+        modifier.background(LocalLevels.current.pill, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 5.dp),
+    ) { Box(Modifier.background(MaterialTheme.colorScheme.outline, androidx.compose.foundation.shape.CircleShape).padding(2.dp)) }
 }
 
 /** A tip or warning row inside an island (tonal background, icon-free). */
@@ -195,3 +208,17 @@ val DnsIcon by lazy {
             "M20,3H4c-0.55,0 -1,0.45 -1,1v6c0,0.55 0.45,1 1,1h16c0.55,0 1,-0.45 1,-1V4c0,-0.55 -0.45,-1 -1,-1zM7,9c-1.1,0 -2,-0.9 -2,-2s0.9,-2 2,-2 2,0.9 2,2 -0.9,2 -2,2z",
     )
 }
+
+/** Whether floating buttons are shown: hidden while the list scrolls down, back when it scrolls up (D43). */
+class FabVisibility {
+    var visible by androidx.compose.runtime.mutableStateOf(true)
+    val connection = object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+        override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+            if (available.y < -4f) visible = false else if (available.y > 4f) visible = true
+            return androidx.compose.ui.geometry.Offset.Zero
+        }
+    }
+}
+
+@Composable
+fun rememberFabVisibility() = androidx.compose.runtime.remember { FabVisibility() }

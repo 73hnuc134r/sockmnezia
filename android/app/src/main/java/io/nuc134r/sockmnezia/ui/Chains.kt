@@ -64,11 +64,15 @@ fun ChainStepper(hops: List<HopInfo>, modifier: Modifier = Modifier, state: (Int
                     )
                 }
                 Column(Modifier.weight(1f).padding(start = 14.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+                    // The name gets the whole width; country and ping sit at the end of the pill row.
+                    Text(
+                        hopName(h), style = MaterialTheme.typography.bodyLarge, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(hopName(h), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                        CountryPing(st.country ?: h.country.takeIf { it.isNotBlank() }, st.ms, failed = st.failed)
+                        HopTags(h, Modifier.weight(1f))
+                        CountryPing(st.country ?: h.country.takeIf { it.isNotBlank() }, st.ms, failed = st.failed, modifier = Modifier.padding(start = 6.dp))
                     }
-                    HopTags(h)
                 }
             }
         }
@@ -88,14 +92,13 @@ fun Tag(text: String, color: Color, modifier: Modifier = Modifier) {
 }
 
 /** Protocol, security, transport and port as pills ("ss" for shadowsocks to keep it short; the port without ":").
- * No encryption is shown in the error colours so it stands out. */
+ * No encryption is shown in the error colours so it stands out (not for Shadowsocks, which has its own). */
 @Composable
 fun ServerTags(protocol: String, security: String, network: String, port: Int, modifier: Modifier = Modifier, onPrimary: Boolean = false) {
     val cs = MaterialTheme.colorScheme
-    val tonal = if (onPrimary) Color.White.copy(alpha = 0.6f) else cs.secondaryContainer
+    val tonal = if (onPrimary) cs.onPrimaryContainer.copy(alpha = 0.14f) else cs.secondaryContainer
     val onTonal = if (onPrimary) cs.onPrimaryContainer else cs.onSecondaryContainer
-    val neutral = if (onPrimary) Color.White.copy(alpha = 0.6f) else cs.surfaceContainerHigh
-    val onNeutral = if (onPrimary) cs.onPrimaryContainer else cs.onSurfaceVariant
+    val (neutral, onNeutral) = neutralPill(onPrimary)
     // Wraps to a second line rather than cutting the last pills off when the row is narrow.
     androidx.compose.foundation.layout.FlowRow(
         modifier,
@@ -105,7 +108,8 @@ fun ServerTags(protocol: String, security: String, network: String, port: Int, m
         if (protocol.isNotBlank()) Pill(protocolLabel(protocol), tonal, onTonal)
         when {
             security == "reality" || security == "tls" -> Pill(securityLabel(security), tonal, onTonal)
-            security.isNotBlank() -> Pill(security, cs.errorContainer, cs.onErrorContainer)
+            // Shadowsocks encrypts by itself: its "none" means no TLS around it, not plain text.
+            security.isNotBlank() && protocol != "shadowsocks" -> Pill(security, cs.errorContainer, cs.onErrorContainer)
         }
         if (network.isNotBlank() && network != "tcp" && network != "raw") Pill(networkLabel(network), tonal, onTonal)
         if (port > 0) Pill("$port", neutral, onNeutral)

@@ -16,6 +16,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Refresh
@@ -109,8 +118,8 @@ fun SelectScreen(nav: NavController, pickHop: String? = null) {
     val prefs = remember { AppPrefs(ctx) }
     val revision by Core.revision.collectAsState()
     var reload by remember { mutableIntStateOf(0) }
-    var chains by remember { mutableStateOf(emptyList<ChainInfo>()) }
-    var servers by remember { mutableStateOf(emptyList<OwnServer>()) }
+    var chains by remember { mutableStateOf(Core.lastChains) }
+    var servers by remember { mutableStateOf(Core.lastServers) }
     var deleteChain by remember { mutableStateOf<ChainInfo?>(null) }
     var deleteServer by remember { mutableStateOf<OwnServer?>(null) }
     var shareChain by remember { mutableStateOf<ChainInfo?>(null) }
@@ -144,7 +153,6 @@ fun SelectScreen(nav: NavController, pickHop: String? = null) {
     }
     /** Ping order: fastest first, failed and untested last. */
     fun pingKey(r: TestResult?): Long = if (r?.ok == true) r.ms else Long.MAX_VALUE
-    val deleted = stringResource(R.string.hop_missing)
     val labelEdit = stringResource(R.string.chain_edit)
     val labelShare = stringResource(R.string.share)
     val labelDelete = stringResource(R.string.delete)
@@ -152,49 +160,51 @@ fun SelectScreen(nav: NavController, pickHop: String? = null) {
     val hostCountryOf = servers.associate { it.id to it.hostCountry }
     var addMenu by remember { mutableStateOf(false) }
 
-    Box(Modifier.fillMaxSize()) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 96.dp)) {
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            listOf("name" to R.string.sort_name, "ping" to R.string.sort_ping).forEach { (k, label) ->
-                FilterChip(
-                    selected = sort == k, onClick = { sort = k; prefs.listSort = k },
-                    label = { Text(stringResource(label)) }, modifier = Modifier.padding(end = 8.dp),
-                )
-            }
-            Spacer(Modifier.weight(1f))
-            if (!picking && (servers.isNotEmpty() || chains.isNotEmpty())) {
-                IconButton(onClick = { shareAll = true }) { Icon(Icons.Default.Share, stringResource(R.string.share_all)) }
+    val fabsShown = rememberFabVisibility()
+    Box(Modifier.fillMaxSize().nestedScroll(fabsShown.connection)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
+        item(key = "top") {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                listOf("name" to R.string.sort_name, "ping" to R.string.sort_ping).forEach { (k, label) ->
+                    FilterChip(
+                        selected = sort == k, onClick = { sort = k; prefs.listSort = k },
+                        label = { Text(stringResource(label)) }, modifier = Modifier.padding(end = 8.dp),
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                if (!picking && (servers.isNotEmpty() || chains.isNotEmpty())) {
+                    IconButton(onClick = { shareAll = true }) { Icon(Icons.Default.Share, stringResource(R.string.share_all)) }
+                }
             }
         }
 
         if (pickHop != null) {
-            Island(title = "Amnezia") { AmneziaPickRow(pickHop) { pick("amnezia") } }
+            item(key = "amnezia") { Island(Modifier.animateItem(), title = "Amnezia") { AmneziaPickRow(pickHop) { pick("amnezia") } } }
         } else if (chains.isNotEmpty()) {
             val shownChains = if (sort == "ping") chains.sortedBy { pingKey(it.last) } else chains
-            Island(title = stringResource(R.string.selector_chains), trailing = {
-                Text("${chains.size}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }) {
-                shownChains.forEachIndexed { i, c ->
-                    val shape = groupShape(i, shownChains.size)
-                    SwipeRow(shape, onTest = { testChain(c) }, onDelete = { deleteChain = c }) {
-                        GroupRow(i, shownChains.size, selected = c.active, onClick = {
-                            scope.act(ctx, snackbar) { Core.setActiveChain(c.id) }
-                            onDone()
-                        }) {
-                            Avatar(c.name, c.active)
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(c.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                ChainPath(c, hostCountryOf, deleted, onPrimary = c.active)
-                                if (c.error != null) {
-                                    Text(stringResource(R.string.chain_cannot_run), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                                }
+            item(key = "chains") {
+                Island(Modifier.animateItem(), title = stringResource(R.string.selector_chains), trailing = {
+                    Text("${chains.size}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }) {
+                    shownChains.forEachIndexed { i, c ->
+                        androidx.compose.runtime.key(c.id) {
+                            SwipeRow(groupShape(i, shownChains.size), onTest = { testChain(c) }, onDelete = { deleteChain = c }) {
+                                ListRow(
+                                    i, shownChains.size, selected = c.active, title = c.name,
+                                    onClick = {
+                                        scope.act(ctx, snackbar) { Core.setActiveChain(c.id) }
+                                        onDone()
+                                    },
+                                    menu = listOf(
+                                        MenuAction(labelEdit) { nav.navigate(Routes.chain(c.id)) },
+                                        MenuAction(labelShare) { shareChain = c },
+                                        MenuAction(labelDelete) { deleteChain = c },
+                                    ),
+                                    details = { ChainPath(c, hostCountryOf, onPrimary = c.active, modifier = it) },
+                                    pill = { PingPill(c.last, "", running["c:${c.id}"] == true, onPrimary = c.active) { testChain(c) } },
+                                    warning = if (c.error != null) stringResource(R.string.chain_cannot_run) else null,
+                                )
                             }
-                            PingPill(c.last, "", running["c:${c.id}"] == true, onPrimary = c.active) { testChain(c) }
-                            RowMenu(listOf(
-                                MenuAction(labelEdit) { nav.navigate(Routes.chain(c.id)) },
-                                MenuAction(labelShare) { shareChain = c },
-                                MenuAction(labelDelete) { deleteChain = c },
-                            ))
                         }
                     }
                 }
@@ -202,16 +212,16 @@ fun SelectScreen(nav: NavController, pickHop: String? = null) {
         }
 
         if (servers.isEmpty()) {
-            Island { TipRow(stringResource(R.string.selector_no_servers)) }
+            item(key = "empty") { Island(Modifier.animateItem()) { TipRow(stringResource(R.string.selector_no_servers)) } }
         }
         // One island per host (domain or IP): in the order hosts first appear, or by their fastest server.
         val groups = servers.groupBy { it.address }.entries.toList().let { g ->
             if (sort == "ping") g.sortedBy { e -> e.value.minOf { pingKey(it.last) } } else g
         }
-        groups.forEach { (host, group) ->
+        items(groups, key = { "host:" + it.key }) { (host, group) ->
             val rows = if (sort == "ping") group.sortedBy { pingKey(it.last) } else group
             val country = group.first().hostCountry
-            Island {
+            Island(Modifier.animateItem()) {
                 Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
@@ -227,26 +237,27 @@ fun SelectScreen(nav: NavController, pickHop: String? = null) {
                     CountryPing(country.takeIf { it.isNotBlank() }, null, text = countryName(country))
                 }
                 rows.forEachIndexed { i, sv ->
-                    val selected = !picking && sv.active
-                    SwipeRow(groupShape(i, rows.size), onTest = { testServer(sv) }, onDelete = { deleteServer = sv }) {
-                        GroupRow(i, rows.size, selected = selected, onClick = {
-                            if (picking) {
-                                pick("server:${sv.id}")
-                            } else {
-                                scope.act(ctx, snackbar) { Core.setActiveServer(sv.id) }
-                                onDone()
-                            }
-                        }) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(sv.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                ServerTags(sv.protocol, sv.security, sv.network, sv.port, onPrimary = selected)
-                            }
-                            PingPill(sv.last, sv.hostCountry, running["s:${sv.id}"] == true, onPrimary = selected) { testServer(sv) }
-                            RowMenu(listOf(
-                                MenuAction(labelEdit) { nav.navigate(Routes.server(sv.id)) },
-                                MenuAction(labelShare) { shareServer = sv },
-                                MenuAction(labelDelete) { deleteServer = sv },
-                            ))
+                    androidx.compose.runtime.key(sv.id) {
+                        val selected = !picking && sv.active
+                        SwipeRow(groupShape(i, rows.size), onTest = { testServer(sv) }, onDelete = { deleteServer = sv }) {
+                            ListRow(
+                                i, rows.size, selected = selected, title = sv.name,
+                                onClick = {
+                                    if (picking) {
+                                        pick("server:${sv.id}")
+                                    } else {
+                                        scope.act(ctx, snackbar) { Core.setActiveServer(sv.id) }
+                                        onDone()
+                                    }
+                                },
+                                menu = listOf(
+                                    MenuAction(labelEdit) { nav.navigate(Routes.server(sv.id)) },
+                                    MenuAction(labelShare) { shareServer = sv },
+                                    MenuAction(labelDelete) { deleteServer = sv },
+                                ),
+                                details = { ServerTags(sv.protocol, sv.security, sv.network, sv.port, it, onPrimary = selected) },
+                                pill = { PingPill(sv.last, sv.hostCountry, running["s:${sv.id}"] == true, onPrimary = selected) { testServer(sv) } },
+                            )
                         }
                     }
                 }
@@ -254,9 +265,15 @@ fun SelectScreen(nav: NavController, pickHop: String? = null) {
         }
     }
 
-    // Thumb actions at the bottom right (D43): test everything, add.
+    // Thumb actions at the bottom right (D43): test everything, add. Out of the way while scrolling down.
+    AnimatedVisibility(
+        fabsShown.visible,
+        enter = slideInVertically { it } + fadeIn(),
+        exit = slideOutVertically { it } + fadeOut(),
+        modifier = Modifier.align(Alignment.BottomEnd),
+    ) {
     Row(
-        Modifier.align(Alignment.BottomEnd).padding(16.dp),
+        Modifier.padding(16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -281,6 +298,7 @@ fun SelectScreen(nav: NavController, pickHop: String? = null) {
                 DropdownMenuItem(text = { Text(stringResource(R.string.import_links)) }, onClick = { addMenu = false; adding = true })
             }
         }
+    }
     }
     }
 
@@ -322,38 +340,65 @@ private fun AmneziaPickRow(state: String, onPick: () -> Unit) {
     }
 }
 
-/** A chain's letter (or a check when selected) in a circle. */
+/** A list row: line 1 the name (a check before it when selected) and the ⋮ menu; line 2 the details (pills or the
+ * chain's path) with the status pill (ping) at its end, so the name gets the whole width. */
 @Composable
-private fun Avatar(name: String, selected: Boolean) {
-    val cs = MaterialTheme.colorScheme
-    Box(
-        Modifier.size(40.dp).clip(CircleShape).background(if (selected) cs.primary else cs.secondaryContainer),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (selected) Icon(Icons.Default.Check, null, tint = cs.onPrimary, modifier = Modifier.size(22.dp))
-        else Text(name.trim().take(1).uppercase(), color = cs.onSecondaryContainer, fontWeight = FontWeight.SemiBold)
+private fun ListRow(
+    index: Int,
+    count: Int,
+    selected: Boolean,
+    title: String,
+    onClick: () -> Unit,
+    menu: List<MenuAction>,
+    details: @Composable (Modifier) -> Unit,
+    pill: @Composable () -> Unit,
+    warning: String? = null,
+) {
+    GroupRow(index, count, selected = selected, onClick = onClick, modifier = Modifier.padding(0.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (selected) {
+                    Icon(Icons.Default.Check, null, Modifier.padding(end = 6.dp).size(18.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                }
+                Text(
+                    title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                RowMenu(menu)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                details(Modifier.weight(1f))
+                Box(Modifier.padding(start = 8.dp)) { pill() }
+            }
+            warning?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+        }
     }
 }
 
-/** "[DE] → [NL] · VLESS · Reality": the hops' countries (Amnezia: its location) and the protocols used. */
+/** "[DE] → [NL] VLESS · Reality": the hops' countries (Amnezia: its location; unknown: a grey dot) and the
+ * protocols used. An Amnezia-only chain shows its location's name instead of repeating "Amnezia". */
 @Composable
-private fun ChainPath(c: ChainInfo, hostCountryOf: Map<String, String>, deleted: String, onPrimary: Boolean) {
+private fun ChainPath(c: ChainInfo, hostCountryOf: Map<String, String>, onPrimary: Boolean, modifier: Modifier = Modifier) {
     val fg = if (onPrimary) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
     val countries = c.hops.map { h -> if (h.isAmnezia) h.country else hostCountryOf[h.server].orEmpty() }
-    val protocols = c.hops.filter { !it.missing && !it.isAmnezia }.map { protocolLabel(it.protocol) }.distinct() +
-        (if (c.hops.any { it.isAmnezia }) listOf("Amnezia") else emptyList())
+    val onlyAmnezia = c.hops.isNotEmpty() && c.hops.all { it.isAmnezia }
+    val label = if (onlyAmnezia) {
+        countryName(c.hops.first().country) ?: "Amnezia"
+    } else {
+        (c.hops.filter { !it.missing && !it.isAmnezia }.map { protocolLabel(it.protocol) }.distinct() +
+            (if (c.hops.any { it.isAmnezia }) listOf("Amnezia") else emptyList())).joinToString(" · ")
+    }
     androidx.compose.foundation.layout.FlowRow(
+        modifier,
         horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(2.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        if (countries.any { it.isNotBlank() }) {
-            countries.forEachIndexed { i, cc ->
-                if (i > 0) Text("→", color = fg, fontSize = 12.sp)
-                if (cc.isNotBlank()) CountryCode(cc) else Text(if (c.hops[i].missing) deleted else "?", color = fg, fontSize = 12.sp)
-            }
-            Spacer(Modifier.width(4.dp))
+        countries.forEachIndexed { i, cc ->
+            if (i > 0) Text("→", color = fg, fontSize = 12.sp)
+            if (cc.isNotBlank()) CountryCode(cc) else UnknownCountry()
         }
-        Text(protocols.joinToString(" · "), color = fg, fontSize = 12.sp, maxLines = 1)
+        Spacer(Modifier.width(4.dp))
+        Text(label, color = fg, fontSize = 12.sp, maxLines = 1)
     }
 }
 
@@ -418,7 +463,7 @@ private fun PingPill(last: TestResult?, hostCountry: String, testing: Boolean, o
     ) {
         when {
             testing -> CountryPing(null, null, text = stringResource(R.string.conn_testing), onPrimary = onPrimary)
-            last == null -> CountryPing(null, null, text = stringResource(R.string.ping_untested), onPrimary = onPrimary)
+            last == null -> {} // untested: nothing (swipe right or Test all to test)
             !last.ok -> CountryPing(country, null, failed = true, text = stringResource(R.string.ping_failed))
             else -> CountryPing(country, last.ms, onPrimary = onPrimary)
         }

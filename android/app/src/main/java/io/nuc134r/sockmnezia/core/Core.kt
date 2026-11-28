@@ -81,7 +81,23 @@ object Core {
         call { it.fetch(CoreJson.encodeToString(FetchRequest.serializer(), req)) }.also { changed() }
 
     suspend fun countries(): List<Country> =
-        call { CoreJson.decodeFromString(ListSerializer(Country.serializer()), it.countriesJSON()) }
+        call { CoreJson.decodeFromString(ListSerializer(Country.serializer()), it.countriesJSON()) }.also { lastCountries = it }
+
+    // --- last results, so a screen's first frame already has content instead of popping in (D43) -------
+    @Volatile var lastCountries: List<Country> = emptyList(); private set
+    @Volatile var lastSettings: Settings? = null; private set
+    @Volatile var lastServers: List<OwnServer> = emptyList(); private set
+    @Volatile var lastChains: List<ChainInfo> = emptyList(); private set
+    @Volatile var lastGeo: GeoStatus? = null; private set
+    val lastStats = java.util.concurrent.ConcurrentHashMap<Int, List<StatsDay>>()
+
+    /** Loads what the screens show, in the background at startup. */
+    suspend fun warmUp() {
+        runCatching { settings() }
+        runCatching { ownServers() }
+        runCatching { chains() }
+        runCatching { geoStatus() }
+    }
 
     // --- proxy ---------------------------------------------------------------------------------------
     suspend fun start() = call { it.start() }.also { changed() }
@@ -94,7 +110,7 @@ object Core {
     suspend fun vpnInterface(): VpnInterface =
         call { CoreJson.decodeFromString(VpnInterface.serializer(), it.vpnInterfaceJSON()) }
 
-    suspend fun settings(): Settings = call { CoreJson.decodeFromString(Settings.serializer(), it.settingsJSON()) }
+    suspend fun settings(): Settings = call { CoreJson.decodeFromString(Settings.serializer(), it.settingsJSON()) }.also { lastSettings = it }
     suspend fun setSettings(s: Settings) =
         call { it.setSettingsJSON(CoreJson.encodeToString(Settings.serializer(), s)) }.also { changed() }
 
@@ -143,7 +159,7 @@ object Core {
 
     // --- own servers ---------------------------------------------------------------------------------
     suspend fun ownServers(): List<OwnServer> =
-        call { CoreJson.decodeFromString(ListSerializer(OwnServer.serializer()), it.ownServersJSON()) }
+        call { CoreJson.decodeFromString(ListSerializer(OwnServer.serializer()), it.ownServersJSON()) }.also { lastServers = it }
 
     suspend fun addOwnServer(link: String, name: String): String = call { it.addOwnServer(link, name) }.also { changed() }
     /** A saved server for the endpoint editor. */
@@ -172,7 +188,7 @@ object Core {
 
     // --- chains --------------------------------------------------------------------------------------
     suspend fun chains(): List<ChainInfo> =
-        call { CoreJson.decodeFromString(ListSerializer(ChainInfo.serializer()), it.chainsJSON()) }
+        call { CoreJson.decodeFromString(ListSerializer(ChainInfo.serializer()), it.chainsJSON()) }.also { lastChains = it }
 
     /** Saves [c] (a new chain when it has no ID) and returns its ID. */
     suspend fun saveChain(c: Chain): String =
@@ -226,7 +242,7 @@ object Core {
     suspend fun testRoute(host: String, port: Int, network: String): Verdict =
         call { CoreJson.decodeFromString(Verdict.serializer(), it.testRouteJSON(host, port.toLong(), network)) }
 
-    suspend fun geoStatus(): GeoStatus = call { CoreJson.decodeFromString(GeoStatus.serializer(), it.geoStatusJSON()) }
+    suspend fun geoStatus(): GeoStatus = call { CoreJson.decodeFromString(GeoStatus.serializer(), it.geoStatusJSON()) }.also { lastGeo = it }
     suspend fun geoTags(kind: String): List<String> =
         call { CoreJson.decodeFromString(ListSerializer(String.serializer()), it.geoTagsJSON(kind)) }
 
@@ -259,6 +275,6 @@ object Core {
     fun xrayVersion(): String = Mobile.xrayVersion()
     suspend fun forget() = call { it.forget() }.also { changed() }
     suspend fun stats(days: Int): List<StatsDay> =
-        call { CoreJson.decodeFromString(ListSerializer(StatsDay.serializer()), it.statsJSON(days.toLong())) }
+        call { CoreJson.decodeFromString(ListSerializer(StatsDay.serializer()), it.statsJSON(days.toLong())) }.also { lastStats[days] = it }
     suspend fun resetStats() = call { it.resetStats() }
 }

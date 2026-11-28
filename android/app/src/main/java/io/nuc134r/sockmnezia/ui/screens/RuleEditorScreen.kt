@@ -51,7 +51,7 @@ fun RuleEditorScreen(nav: NavController, index: Int) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbar = LocalSnackbar.current
-    var settings by remember { mutableStateOf<Settings?>(null) }
+    var settings by remember { mutableStateOf<Settings?>(Core.lastSettings) }
     LaunchedEffect(Unit) { settings = Core.settings() }
     val s = settings ?: return
     val orig = s.routing.rules.getOrNull(index) ?: Rule(id = UUID.randomUUID().toString(), enabled = true)

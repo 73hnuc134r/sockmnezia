@@ -89,9 +89,9 @@ fun SettingsScreen(nav: NavController) {
     val snackbar = LocalSnackbar.current
     val prefs = remember { AppPrefs(ctx) }
     val revision by Core.revision.collectAsState()
-    var loaded by remember { mutableStateOf<Settings?>(null) }
+    var loaded by remember { mutableStateOf<Settings?>(Core.lastSettings) }
     LaunchedEffect(revision) { runCatching { loaded = Core.settings() } }
-    var servers by remember { mutableStateOf(emptyList<OwnServer>()) }
+    var servers by remember { mutableStateOf(Core.lastServers) }
     LaunchedEffect(revision) { runCatching { servers = Core.ownServers() } }
     val s = loaded ?: return
 

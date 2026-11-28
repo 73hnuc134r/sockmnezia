@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
 import android.os.PersistableBundle
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -128,6 +129,7 @@ fun Section(title: String? = null, modifier: Modifier = Modifier, content: @Comp
             .padding(horizontal = 12.dp, vertical = 6.dp)
             .clip(RoundedCornerShape(28.dp))
             .background(LocalLevels.current.island)
+            .animateContentSize()
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {

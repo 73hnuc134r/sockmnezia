@@ -70,6 +70,13 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.ui.draw.alpha
 import io.nuc134r.sockmnezia.ui.GroupRow
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import io.nuc134r.sockmnezia.ui.rememberFabVisibility
 import io.nuc134r.sockmnezia.ui.Island
 import io.nuc134r.sockmnezia.ui.Pill
 import io.nuc134r.sockmnezia.ui.RowText
@@ -104,8 +111,8 @@ fun RoutingScreen(nav: NavController) {
     val scope = rememberCoroutineScope()
     val snackbar = LocalSnackbar.current
     val revision by Core.revision.collectAsState()
-    var settings by remember { mutableStateOf<Settings?>(null) }
-    var geo by remember { mutableStateOf(GeoStatus()) }
+    var settings by remember { mutableStateOf<Settings?>(Core.lastSettings) }
+    var geo by remember { mutableStateOf(Core.lastGeo ?: GeoStatus()) }
     var presetFor by remember { mutableStateOf<String?>(null) }
     var geoBusy by remember { mutableStateOf(false) }
     var geoProgress by remember { mutableStateOf<GeoProgress?>(null) }
@@ -128,7 +135,8 @@ fun RoutingScreen(nav: NavController) {
         scope.act(ctx, snackbar) { Core.setSettings(ns) }
     }
 
-    Box(Modifier.fillMaxSize()) {
+    val fabsShown = rememberFabVisibility()
+    Box(Modifier.fillMaxSize().nestedScroll(fabsShown.connection)) {
     LazyColumn(Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 4.dp, bottom = 96.dp)) {
         item { RouteTester() }
         item {
@@ -237,13 +245,20 @@ fun RoutingScreen(nav: NavController) {
         }
     }
 
-    Row(
-        Modifier.align(Alignment.BottomEnd).padding(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    AnimatedVisibility(
+        fabsShown.visible,
+        enter = slideInVertically { it } + fadeIn(),
+        exit = slideOutVertically { it } + fadeOut(),
+        modifier = Modifier.align(Alignment.BottomEnd),
     ) {
-        PresetMenu { id -> presetFor = id }
-        FloatingActionButton(onClick = { nav.navigate(Routes.rule(-1)) }) { Icon(Icons.Default.Add, stringResource(R.string.add_rule)) }
+        Row(
+            Modifier.padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PresetMenu { id -> presetFor = id }
+            FloatingActionButton(onClick = { nav.navigate(Routes.rule(-1)) }) { Icon(Icons.Default.Add, stringResource(R.string.add_rule)) }
+        }
     }
     }
 

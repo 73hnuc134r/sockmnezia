@@ -1,6 +1,12 @@
 package io.nuc134r.sockmnezia.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,84 +60,94 @@ fun ThumbDock(nav: androidx.navigation.NavController) {
     val start = rememberStarter()
     val testing = probe == Probe.Testing
     val cs = MaterialTheme.colorScheme
-    val done = probe as? Probe.Done
     val (bg, fg) = when {
         probe == Probe.Failed -> cs.errorContainer to cs.onErrorContainer
         status.running -> cs.primaryContainer to cs.onPrimaryContainer
         else -> cs.surfaceContainerHighest to cs.onSurface
     }
 
-    Row(
+    Column(
         Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        // Switch and start/stop above the status, in the bottom-right corner under the thumb.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+            Surface(
+                onClick = { nav.navigate(Routes.SELECT) },
+                shape = DockShape, color = cs.secondaryContainer, contentColor = cs.onSecondaryContainer,
+                modifier = Modifier.size(DockButton),
+            ) {
+                Box(contentAlignment = Alignment.Center) { Icon(SwapIcon, stringResource(R.string.chain_switch), Modifier.size(26.dp)) }
+            }
+            Surface(
+                onClick = { if (status.running) ProxyService.stop(ctx) else start() },
+                shape = DockShape, color = cs.primary, contentColor = cs.onPrimary, shadowElevation = 3.dp,
+                modifier = Modifier.size(DockButton),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    AnimatedContent(status.running, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "startstop") { running ->
+                        Icon(
+                            if (running) StopIcon else Icons.Default.PlayArrow,
+                            stringResource(if (running) R.string.action_stop else R.string.action_start),
+                            Modifier.size(28.dp),
+                        )
+                    }
+                }
+            }
+        }
+        val bgAnim by animateColorAsState(bg, label = "statusBg")
+        val fgAnim by animateColorAsState(fg, label = "statusFg")
         Surface(
             onClick = { scope.act(ctx, snackbar) { Core.runProbe() } },
             enabled = !testing,
-            shape = DockShape, color = bg, contentColor = fg,
-            modifier = Modifier.weight(1f).height(DockButton),
+            shape = DockShape, color = bgAnim, contentColor = fgAnim,
+            modifier = Modifier.fillMaxWidth().height(DockButton),
         ) {
-            Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 val dot = when {
                     probe == Probe.Failed -> cs.error
                     status.running -> cs.primary
                     else -> cs.outline
                 }
                 Box(Modifier.size(10.dp).clip(CircleShape).background(dot))
-                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                    val state = stringResource(if (status.running) R.string.conn_connected else R.string.conn_stopped)
-                    val detail = when (val p = probe) {
-                        Probe.Testing -> stringResource(R.string.conn_testing)
-                        Probe.Failed -> stringResource(R.string.conn_failed)
-                        is Probe.Done -> stringResource(R.string.conn_ping, p.result.ms.toInt())
-                        Probe.Idle -> null
-                    }
-                    Text(
-                        if (detail != null) "$state · $detail" else state,
-                        style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                    if (done != null) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            val code = done.result.country
-                            if (code.isNotBlank()) {
-                                CountryCode(code, container = Color.White.copy(alpha = 0.7f), content = cs.onPrimaryContainer)
+                AnimatedContent(
+                    Triple(status.running, probe, status.chain to status.chainCountries),
+                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                    modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+                    label = "status",
+                ) { (running, p, route) ->
+                    Column {
+                        val state = stringResource(if (running) R.string.conn_connected else R.string.conn_stopped)
+                        val detail = when (p) {
+                            Probe.Testing -> stringResource(R.string.conn_testing)
+                            Probe.Failed -> stringResource(R.string.conn_failed)
+                            is Probe.Done -> stringResource(R.string.conn_ping, p.result.ms.toInt())
+                            Probe.Idle -> null
+                        }
+                        Text(
+                            if (detail != null) "$state · $detail" else state,
+                            style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                        if (p is Probe.Done) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                val code = p.result.country
+                                if (code.isNotBlank()) CountryCode(code)
+                                Text(
+                                    listOfNotNull(countryName(code), p.result.ip).joinToString(" · "),
+                                    style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    color = LocalContentColor.current.copy(alpha = 0.8f),
+                                )
                             }
+                        } else {
                             Text(
-                                listOfNotNull(countryName(code), done.result.ip).joinToString(" · "),
+                                if (p == Probe.Idle) stringResource(R.string.conn_tap_check) else routeText(route.first, route.second),
                                 style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                color = fg.copy(alpha = 0.8f),
+                                color = LocalContentColor.current.copy(alpha = 0.8f),
                             )
                         }
-                    } else {
-                        Text(
-                            if (probe == Probe.Idle) stringResource(R.string.conn_tap_check) else routeText(status.chain, status.chainCountries),
-                            style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            color = fg.copy(alpha = 0.8f),
-                        )
                     }
                 }
                 Icon(Icons.Default.Refresh, null, Modifier.size(20.dp))
-            }
-        }
-        Surface(
-            onClick = { nav.navigate(Routes.SELECT) },
-            shape = DockShape, color = cs.secondaryContainer, contentColor = cs.onSecondaryContainer,
-            modifier = Modifier.size(DockButton),
-        ) {
-            Box(contentAlignment = Alignment.Center) { Icon(SwapIcon, stringResource(R.string.chain_switch), Modifier.size(26.dp)) }
-        }
-        Surface(
-            onClick = { if (status.running) ProxyService.stop(ctx) else start() },
-            shape = DockShape, color = cs.primary, contentColor = cs.onPrimary, shadowElevation = 3.dp,
-            modifier = Modifier.size(DockButton),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    if (status.running) StopIcon else Icons.Default.PlayArrow,
-                    stringResource(if (status.running) R.string.action_stop else R.string.action_start),
-                    Modifier.size(28.dp),
-                )
             }
         }
     }

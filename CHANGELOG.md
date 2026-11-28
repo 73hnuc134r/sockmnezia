@@ -3,6 +3,18 @@
 Each `## <version>` section becomes the GitHub release notes for that tag (tool/changelog.sh) and is
 shown in the app's update card. Write for people using the app, not for developers.
 
+## 1.1.10
+
+- Smooth transitions: screens slide and fade instead of popping in, and no longer jump for a frame when they
+  open; the status and blocks on Home fade in and out.
+- Screens show their content right away instead of starting empty.
+- Home: Switch and Start/Stop sit above a full-width status, so the exit IP is no longer cut off; a single
+  server shows as its one hop, without a separate title; hop names are no longer broken mid-word.
+- Server list: names get the whole line, with the pills and ping under them; buttons hide while you scroll down;
+  untested servers show no ping instead of "— ms"; failures are less loud; unknown countries show as a grey dot.
+- Shadowsocks no longer gets a red "none" (it encrypts by itself); readable pills on the selected row and in the
+  dark theme; Stats and Routing tabs have fitting icons.
+
 ## 1.1.9
 
 - New Material 3 look: teal colours in light and dark, rounded blocks instead of cards. On Android 12+ you can

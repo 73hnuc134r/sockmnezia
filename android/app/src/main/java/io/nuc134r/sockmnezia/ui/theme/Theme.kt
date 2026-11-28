@@ -64,16 +64,17 @@ private val Dark = darkColorScheme(
 )
 
 /** The three surface levels the layout uses: the screen behind the islands, an island, and a row inside one.
- * In light the levels get lighter towards the front, in dark lighter too (so "front" never turns darker). */
+ * In light the levels get lighter towards the front, in dark lighter too (so "front" never turns darker). [pill] is
+ * one step above a row, so neutral pills stay visible on it. */
 @Immutable
-data class Levels(val screen: Color, val island: Color, val row: Color, val nav: Color, val warn: Color, val onWarn: Color)
+data class Levels(val screen: Color, val island: Color, val row: Color, val nav: Color, val pill: Color, val warn: Color, val onWarn: Color)
 
-val LocalLevels = staticCompositionLocalOf { Levels(Color.Unspecified, Color.Unspecified, Color.Unspecified, Color.Unspecified, Color.Unspecified, Color.Unspecified) }
+val LocalLevels = staticCompositionLocalOf { Levels(Color.Unspecified, Color.Unspecified, Color.Unspecified, Color.Unspecified, Color.Unspecified, Color.Unspecified, Color.Unspecified) }
 
 private fun levels(s: ColorScheme, dark: Boolean) = if (dark) {
-    Levels(screen = s.surface, island = s.surfaceContainerLow, row = s.surfaceContainerHigh, nav = s.surfaceContainer, warn = Color(0xFF6A3B12), onWarn = Color(0xFFFFDCC2))
+    Levels(screen = s.surface, island = s.surfaceContainerLow, row = s.surfaceContainerHigh, nav = s.surfaceContainer, pill = s.surfaceContainerHighest, warn = Color(0xFF6A3B12), onWarn = Color(0xFFFFDCC2))
 } else {
-    Levels(screen = s.surfaceContainer, island = s.surface, row = s.surfaceContainerLowest, nav = s.surfaceContainerHigh, warn = Color(0xFFFFDCC2), onWarn = Color(0xFF2E1500))
+    Levels(screen = s.surfaceContainer, island = s.surface, row = s.surfaceContainerLowest, nav = s.surfaceContainerHigh, pill = s.surfaceContainerHigh, warn = Color(0xFFFFDCC2), onWarn = Color(0xFF2E1500))
 }
 
 /** UI preferences the theme reacts to; loaded from AppPrefs at startup and changed from Settings. */

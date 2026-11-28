@@ -89,6 +89,13 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
 import io.nuc134r.sockmnezia.ui.CountryPing
 import io.nuc134r.sockmnezia.ui.TipRow
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import io.nuc134r.sockmnezia.ui.rememberFabVisibility
 import io.nuc134r.sockmnezia.ui.theme.LocalLevels
 
 /** Builds or edits a chain: ordered hops (phone first, exit last), validated live by the core. */
@@ -106,7 +113,7 @@ fun ChainEditScreen(nav: NavController, id: String) {
     var loaded by rememberSaveable { mutableStateOf(isNew) }
     var name by rememberSaveable { mutableStateOf("") }
     var hops by rememberSaveable(stateSaver = HopListSaver) { mutableStateOf(emptyList<ChainHop>()) }
-    var servers by remember { mutableStateOf(emptyList<OwnServer>()) }
+    var servers by remember { mutableStateOf(Core.lastServers) }
     var error by remember { mutableStateOf<CoreError?>(null) }
     var deleting by remember { mutableStateOf(false) }
     var sharing by remember { mutableStateOf(false) }
@@ -155,7 +162,8 @@ fun ChainEditScreen(nav: NavController, id: String) {
         hops = l
     }
 
-    Box(Modifier.fillMaxSize()) {
+    val fabsShown = rememberFabVisibility()
+    Box(Modifier.fillMaxSize().nestedScroll(fabsShown.connection)) {
     Column(Modifier.verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 96.dp)) {
         Section {
             // Empty name = the hop names, shown as the placeholder and kept current by the core.
@@ -296,6 +304,12 @@ fun ChainEditScreen(nav: NavController, id: String) {
         }
     }
     val canSave = loaded && error == null && hops.isNotEmpty()
+    AnimatedVisibility(
+        fabsShown.visible,
+        enter = slideInVertically { it } + fadeIn(),
+        exit = slideOutVertically { it } + fadeOut(),
+        modifier = Modifier.align(Alignment.BottomEnd),
+    ) {
     ExtendedFloatingActionButton(
         onClick = {
             if (canSave) scope.act(ctx, snackbar, ok = res.getString(R.string.chain_saved)) {
@@ -308,8 +322,9 @@ fun ChainEditScreen(nav: NavController, id: String) {
         text = { Text(stringResource(R.string.save)) },
         containerColor = if (canSave) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
         contentColor = if (canSave) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+        modifier = Modifier.padding(16.dp),
     )
+    }
     }
 
     if (sharing) {

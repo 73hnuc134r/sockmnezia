@@ -7,7 +7,7 @@ import json, os, sys
 S = {  # key: (english, russian)
  "app_name": ("sockmnezia", "sockmnezia"),
  # Material 3 redesign (D43)
- "active_chain": ("Active chain", "Активная цепочка"), "chain_edit_full": ("Edit chain", "Изменить цепочку"),
+ "active_chain": ("Active chain", "Активная цепочка"), "active_server": ("Active server", "Активный сервер"), "chain_edit_full": ("Edit chain", "Изменить цепочку"),
  "conn_tap_check": ("Tap to check the exit IP and country", "Нажмите, чтобы проверить выходной IP и страну"),
  "mode_title": ("How apps use it", "Как приложения подключаются"),
  "mode_proxy_long": ("Local proxy", "Локальный прокси"), "mode_vpn_long": ("Whole device (VPN)", "Всё устройство (VPN)"),
@@ -64,7 +64,7 @@ S = {  # key: (english, russian)
  "vpn_apps_except_hint": ("All apps use the VPN except the ones you tick.", "VPN используют все приложения, кроме отмеченных."),
  "vpn_apps_search": ("Search apps", "Поиск приложений"), "vpn_apps_system": ("Show system apps", "Показывать системные"),
  "vpn_apps_count": ("Chosen: %1$d", "Выбрано: %1$d"),
- "selector_title": ("Connect through", "Подключаться через"),
+ "selector_title": ("Choose what to use", "Выберите, через что подключаться"),
  "selector_chains": ("Chains", "Цепочки"), "selector_servers": ("Single servers", "Отдельные серверы"),
  "selector_no_servers": ("No servers yet.", "Серверов пока нет."),
  "title_server": ("Server", "Сервер"), "import_links": ("Import links", "Импорт ссылок"),

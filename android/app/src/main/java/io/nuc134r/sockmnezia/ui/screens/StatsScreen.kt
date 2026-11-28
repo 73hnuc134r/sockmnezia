@@ -69,7 +69,7 @@ fun StatsScreen() {
     val scope = rememberCoroutineScope()
     val snackbar = LocalSnackbar.current
     var period by rememberSaveable { mutableIntStateOf(7) }
-    var days by remember { mutableStateOf(emptyList<StatsDay>()) }
+    var days by remember(period) { mutableStateOf(Core.lastStats[period].orEmpty()) }
     var reset by remember { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
     var selected by remember(period) { mutableStateOf<Int?>(null) }
