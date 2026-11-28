@@ -162,7 +162,7 @@
                   <span class="row nowrap"><span class="ellipsis nm">{s.name}</span>{#if on}<Icon name="check" size={16} />{/if}</span>
                   <ServerTags protocol={s.protocol} security={s.security} network={s.network} port={s.port} />
                 </span>
-                <Ping cc={s.last && !s.last.error && s.last.country && s.last.country !== s.host_country ? s.last.country : ""} ms={s.last?.ms ?? 0} error={s.last?.error ?? ""} testing={!!store.testing[`s:${s.id}`]} title={s.last?.ip ?? ""} />
+                <Ping cc={s.last && !s.last.error ? (s.last.country ?? "") : ""} ms={s.last?.ms ?? 0} error={s.last?.error ?? ""} testing={!!store.testing[`s:${s.id}`]} title={s.last?.ip ?? ""} />
               </button>
             {/each}
           </div>

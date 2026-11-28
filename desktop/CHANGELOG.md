@@ -4,6 +4,10 @@ Each `## <version>` section becomes the GitHub release notes for the `desktop-v<
 (`tool/changelog.sh <version> desktop`). The Android app has its own changelog (`CHANGELOG.md`). Write for people
 using the app.
 
+## 0.1.6
+
+- Servers & chains: the ping always shows the exit country, also when it is the same as the host's.
+
 ## 0.1.5
 
 - Pages fade in when you switch between them.

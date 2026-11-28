@@ -201,7 +201,7 @@ fun SelectScreen(nav: NavController, pickHop: String? = null) {
                                         MenuAction(labelDelete) { deleteChain = c },
                                     ),
                                     details = { ChainPath(c, hostCountryOf, onPrimary = c.active, modifier = it) },
-                                    pill = { PingPill(c.last, "", running["c:${c.id}"] == true, onPrimary = c.active) { testChain(c) } },
+                                    pill = { PingPill(c.last, running["c:${c.id}"] == true, onPrimary = c.active) { testChain(c) } },
                                     warning = if (c.error != null) stringResource(R.string.chain_cannot_run) else null,
                                 )
                             }
@@ -256,7 +256,7 @@ fun SelectScreen(nav: NavController, pickHop: String? = null) {
                                     MenuAction(labelDelete) { deleteServer = sv },
                                 ),
                                 details = { ServerTags(sv.protocol, sv.security, sv.network, sv.port, it, onPrimary = selected) },
-                                pill = { PingPill(sv.last, sv.hostCountry, running["s:${sv.id}"] == true, onPrimary = selected) { testServer(sv) } },
+                                pill = { PingPill(sv.last, running["s:${sv.id}"] == true, onPrimary = selected) { testServer(sv) } },
                             )
                         }
                     }
@@ -446,14 +446,14 @@ private fun SwipeRow(shape: androidx.compose.ui.graphics.Shape, onTest: () -> Un
     }
 }
 
-/** The last Test as a country+ping pill (the exit's country when it differs from the host's); tapping it runs a
+/** The last Test as a country+ping pill (the exit's country, also when it is the host's); tapping it runs a
  * test. A failure shows its reason in a snackbar when tapped. */
 @Composable
-private fun PingPill(last: TestResult?, hostCountry: String, testing: Boolean, onPrimary: Boolean = false, onTest: () -> Unit) {
+private fun PingPill(last: TestResult?, testing: Boolean, onPrimary: Boolean = false, onTest: () -> Unit) {
     val ctx = LocalContext.current
     val snackbar = LocalSnackbar.current
     val scope = rememberCoroutineScope()
-    val country = last?.country?.takeIf { it.isNotBlank() && it != hostCountry }
+    val country = last?.country?.takeIf { it.isNotBlank() }
     Box(
         Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled = !testing) {
             val err = last?.error
