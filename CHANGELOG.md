@@ -6,6 +6,10 @@ shown in the app's update card. Write for people using the app, not for develope
 ## 1.1.11
 
 - Server list: the ping always shows the exit country, also when it is the same as the host's.
+- Server list: a test that fails or hangs no longer leaves the row stuck on "testing", and Test all always
+  works (it shows a spinner while it runs). Tapping a failed ping explains the error, with "Test" to try again.
+  A test gives up after 20 seconds instead of 30.
+- Home: a single server shows without a hop number.
 
 ## 1.1.10
 

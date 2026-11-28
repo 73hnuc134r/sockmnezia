@@ -177,7 +177,7 @@ func (c *Core) ClearTests() error { return wrap(c.e.ClearTests()) }
 // TestSavedJSON measures a saved chain (chainID) or single server (serverID) without selecting it:
 // {"ip","ms","country"}. The running proxy is not touched.
 func (c *Core) TestSavedJSON(chainID, serverID string) (string, error) {
-	cx, cancel := ctx(30 * time.Second)
+	cx, cancel := ctx(20 * time.Second)
 	defer cancel()
 	ip, ms, country, err := c.e.TestSaved(cx, chainID, serverID)
 	if err != nil {

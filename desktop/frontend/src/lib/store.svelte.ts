@@ -68,9 +68,11 @@ class Store {
   /** Tests a saved chain or server without selecting it; the result is kept by the core (item.last). */
   async test(chainID: string, serverID: string) {
     const k = chainID ? `c:${chainID}` : `s:${serverID}`;
+    if (this.testing[k]) return; // already running for this row
     this.testing = { ...this.testing, [k]: true };
     try {
-      await Core.TestSaved(chainID, serverID);
+      // The core gives up after 20 s; the row never shows "testing" for longer than 25 s, even if it is stuck.
+      await Promise.race([Core.TestSaved(chainID, serverID), new Promise((r) => setTimeout(r, 25_000))]);
     } catch {
       // kept as a failed result by the core
     } finally {
@@ -81,7 +83,19 @@ class Store {
   }
 
   /** Clears every remembered result, then tests all items, a few at a time. */
+  testingAll = $state(false);
+
   async testAll(items: { chain: string; server: string }[]) {
+    if (this.testingAll) return;
+    this.testingAll = true;
+    try {
+      await this.runAll(items);
+    } finally {
+      this.testingAll = false;
+    }
+  }
+
+  private async runAll(items: { chain: string; server: string }[]) {
     await Core.ClearTests();
     await this.reload();
     const queue = [...items];

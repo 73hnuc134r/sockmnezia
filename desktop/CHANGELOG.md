@@ -7,6 +7,8 @@ using the app.
 ## 0.1.6
 
 - Servers & chains: the ping always shows the exit country, also when it is the same as the host's.
+- Test all is no longer disabled while one row is being tested; a stuck test stops showing "testing" after
+  25 seconds. A test gives up after 20 seconds instead of 30.
 
 ## 0.1.5
 

@@ -82,7 +82,6 @@
       ...servers.map((s) => ({ chain: "", server: s.id })),
     ]);
   }
-  const anyTesting = $derived(Object.keys(store.testing).length > 0);
 
   async function confirmDelete() {
     const d = deleting!;
@@ -181,7 +180,7 @@
       {/if}
 
       <div class="fabs">
-        <button class="fab sq" title={t("test_all")} disabled={anyTesting || (!store.servers.length && !store.chains.length)} onclick={testAll}><Icon name="refresh" size={22} /></button>
+        <button class="fab sq" title={t("test_all")} class:spin={store.testingAll} disabled={store.testingAll || (!store.servers.length && !store.chains.length)} onclick={testAll}><Icon name="refresh" size={22} /></button>
         <button class="fab sq" title={t("share_all")} disabled={!store.servers.length && !store.chains.length} onclick={() => (sharingAll = true)}><Icon name="share" size={22} /></button>
         <button class="fab" onclick={() => pick("chain", "")}><Icon name="plus" size={20} />{t("chain_new")}</button>
         <div class="menuwrap">
@@ -284,4 +283,7 @@
   .ccpill { display: inline-flex; gap: 5px; align-items: center; font: 500 12px/16px var(--ui); background: var(--s-high); color: var(--muted); border-radius: 8px; padding: 3px 8px 3px 4px; white-space: nowrap; }
   .panel { overflow: auto; min-height: 0; align-content: start; }
   .fabs { margin-top: auto; }
+  /* Test all: the icon turns while tests run (one row testing no longer blocks it). */
+  .fab.spin :global(svg) { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
 </style>

@@ -53,7 +53,8 @@ fun ChainStepper(hops: List<HopInfo>, modifier: Modifier = Modifier, state: (Int
             if (i > 0) Box(Modifier.padding(start = 15.dp, top = 4.dp, bottom = 4.dp).width(2.dp).height(14.dp).background(cs.outlineVariant))
             val st = state(i)
             Row(verticalAlignment = Alignment.Top) {
-                Box(
+                // A single server needs no number.
+                if (hops.size > 1) Box(
                     Modifier.padding(top = 2.dp).size(32.dp).clip(CircleShape)
                         .background(if (h.isAmnezia) cs.tertiaryContainer else cs.secondaryContainer),
                     contentAlignment = Alignment.Center,
@@ -63,7 +64,7 @@ fun ChainStepper(hops: List<HopInfo>, modifier: Modifier = Modifier, state: (Int
                         color = if (h.isAmnezia) cs.onTertiaryContainer else cs.onSecondaryContainer,
                     )
                 }
-                Column(Modifier.weight(1f).padding(start = 14.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.weight(1f).padding(start = if (hops.size > 1) 14.dp else 0.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
                     // The name gets the whole width; country and ping sit at the end of the pill row.
                     Text(
                         hopName(h), style = MaterialTheme.typography.bodyLarge, maxLines = 1,

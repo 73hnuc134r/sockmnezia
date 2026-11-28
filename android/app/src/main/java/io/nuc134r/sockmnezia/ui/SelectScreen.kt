@@ -30,6 +30,9 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.SnackbarResult
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.size
@@ -93,6 +96,9 @@ private class MenuAction(val label: String, val onClick: () -> Unit)
 /** Tests run at once by "Test all" (each starts a temporary Xray instance). */
 private const val TestConcurrency = 4
 
+/** A row shows "testing" at most this long (the core gives up after 20 s). */
+private const val TestUiTimeoutMs = 25_000L
+
 /**
  * Screen: what the proxy connects through. Saved chains and, in a separate list grouped by host, single
  * servers, plus creating a chain, adding a server or importing links. Tapping a row selects it and goes back.
@@ -129,19 +135,26 @@ fun SelectScreen(nav: NavController, pickHop: String? = null) {
     var sort by remember { mutableStateOf(prefs.listSort) }
     /** Tests in flight; finished results come from the core with the lists. */
     val running = remember { mutableStateMapOf<String, Boolean>() }
+    var testingAll by remember { mutableStateOf(false) }
     LaunchedEffect(revision, reload) {
         runCatching { chains = Core.chains() }
         runCatching { servers = Core.ownServers() }
     }
+    /** Runs one test, at most once at a time per row. The row stops showing "testing" after [TestUiTimeoutMs] even
+     * if the core is still busy, so a stuck test can never block the row or Test all. */
     suspend fun test(key: String, block: suspend () -> Unit) {
+        if (running[key] == true) return
         running[key] = true
-        runCatching { block() }
+        val job = scope.async { runCatching { block() } }
+        withTimeoutOrNull(TestUiTimeoutMs) { job.await() }
         running.remove(key)
         reload++
     }
     fun testChain(c: ChainInfo) = scope.launch { test("c:${c.id}") { Core.testSaved(chainId = c.id) } }
     fun testServer(s: OwnServer) = scope.launch { test("s:${s.id}") { Core.testSaved(serverId = s.id) } }
     fun testAll() = scope.launch {
+        if (testingAll) return@launch
+        testingAll = true
         // Start from a clean list: old pings must not sit next to new ones.
         runCatching { Core.clearTests() }
         runCatching { chains = Core.chains() }
@@ -150,6 +163,7 @@ fun SelectScreen(nav: NavController, pickHop: String? = null) {
         ((if (picking) emptyList() else chains).map { c -> suspend { test("c:${c.id}") { Core.testSaved(chainId = c.id) } } } +
             servers.map { s -> suspend { test("s:${s.id}") { Core.testSaved(serverId = s.id) } } })
             .map { t -> async { sem.withPermit { t() } } }.awaitAll()
+        testingAll = false
     }
     /** Ping order: fastest first, failed and untested last. */
     fun pingKey(r: TestResult?): Long = if (r?.ok == true) r.ms else Long.MAX_VALUE
@@ -278,10 +292,13 @@ fun SelectScreen(nav: NavController, pickHop: String? = null) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         FloatingActionButton(
-            onClick = { if (running.isEmpty()) testAll() },
+            onClick = { testAll() },
             containerColor = MaterialTheme.colorScheme.secondaryContainer,
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        ) { Icon(Icons.Default.Refresh, stringResource(R.string.test_all)) }
+        ) {
+            if (testingAll) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp, color = MaterialTheme.colorScheme.onSecondaryContainer)
+            else Icon(Icons.Default.Refresh, stringResource(R.string.test_all))
+        }
         Box {
             ExtendedFloatingActionButton(
                 onClick = { addMenu = true },
@@ -454,11 +471,19 @@ private fun PingPill(last: TestResult?, testing: Boolean, onPrimary: Boolean = f
     val snackbar = LocalSnackbar.current
     val scope = rememberCoroutineScope()
     val country = last?.country?.takeIf { it.isNotBlank() }
+    val testLabel = stringResource(R.string.test)
     Box(
         Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled = !testing) {
             val err = last?.error
-            if (err != null && !testing) scope.launch { snackbar.showSnackbar(errorText(ctx, CoreError(code = err)), withDismissAction = true) }
-            onTest()
+            if (err == null) {
+                onTest()
+            } else {
+                // A failure explains itself first; testing again is the snackbar's action.
+                scope.launch {
+                    val r = snackbar.showSnackbar(errorText(ctx, CoreError(code = err)), actionLabel = testLabel, withDismissAction = true)
+                    if (r == SnackbarResult.ActionPerformed) onTest()
+                }
+            }
         },
     ) {
         when {

@@ -68,7 +68,7 @@ func (c *Core) TestChain(ctx context.Context) (TestResult, error) {
 
 // TestSaved measures a saved chain or single server without selecting it (the running proxy is untouched).
 func (c *Core) TestSaved(ctx context.Context, chainID, serverID string) (TestResult, error) {
-	cx, cancel := timeout(ctx, 30*time.Second)
+	cx, cancel := timeout(ctx, 20*time.Second)
 	defer cancel()
 	ip, ms, country, err := c.e.TestSaved(cx, chainID, serverID)
 	return TestResult{IP: ip, Ms: ms, Country: country}, wrap(err)
