@@ -153,8 +153,8 @@ fun HomeScreen(nav: NavController) {
 
         AnimatedVisibility(status.running, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TrafficTile("↑ " + stringResource(R.string.stats_sent), formatBytes(status.up), Modifier.weight(1f))
                 TrafficTile("↓ " + stringResource(R.string.stats_received), formatBytes(status.down), Modifier.weight(1f))
+                TrafficTile("↑ " + stringResource(R.string.stats_sent), formatBytes(status.up), Modifier.weight(1f))
             }
         }
 

@@ -3,6 +3,10 @@
 Each `## <version>` section becomes the GitHub release notes for that tag (tool/changelog.sh) and is
 shown in the app's update card. Write for people using the app, not for developers.
 
+## 1.1.12
+
+- Home: Received comes before Sent, as on the Stats tab.
+
 ## 1.1.11
 
 - Server list: the ping always shows the exit country, also when it is the same as the host's.
