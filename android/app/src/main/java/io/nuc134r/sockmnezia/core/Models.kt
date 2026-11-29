@@ -371,6 +371,23 @@ data class StatsEntry(
     val down: Long = 0,
 )
 
+/** One run of the proxy (D44): when, through what (names as they were then), traffic. [end] is empty while it
+ * runs; "interrupted" ended without a stop, at its last checkpoint. */
+@Serializable
+data class Session(
+    val start: String,
+    val end: String? = null,
+    val ended: String = "",
+    val key: String = "",
+    val name: String = "",
+    val hops: List<String> = emptyList(),
+    val mode: String = "",
+    val up: Long = 0,
+    val down: Long = 0,
+    val direct: Long = 0,
+    val running: Boolean = false,
+)
+
 /** One day (YYYY-MM-DD) of traffic statistics. */
 @Serializable
 data class StatsDay(val date: String, val entries: List<StatsEntry> = emptyList())

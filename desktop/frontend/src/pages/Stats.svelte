@@ -14,8 +14,38 @@
   const dayLabel = (date: string) =>
     new Date(date + "T12:00:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
 
+  let sessions = $state<engine.Session[]>([]);
+  let clearing = $state(false);
+  let showAll = $state(false);
   async function load() {
     days = (await Core.Stats(period)) ?? [];
+    sessions = (await Core.Sessions(300)) ?? [];
+  }
+  // Go sends a zero time for "not ended yet".
+  const when = (iso?: string) => {
+    const d = iso ? new Date(iso) : null;
+    return d && d.getFullYear() > 1 ? d : null;
+  };
+  const fmtDay = (d: Date) => d.toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const fmtTime = (d: Date) => d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  function range(se: engine.Session) {
+    const a = when(se.start), b = when(se.end), approx = se.ended === "interrupted" ? "~" : "";
+    if (!a) return "";
+    if (se.running) return `${fmtDay(a)} – ${t("session_now")}`;
+    if (!b) return fmtDay(a);
+    return `${fmtDay(a)} – ${approx}${a.toDateString() === b.toDateString() ? fmtTime(b) : fmtDay(b)}`;
+  }
+  function length(se: engine.Session) {
+    const a = when(se.start), b = when(se.end) ?? new Date();
+    if (!a) return "";
+    const m = Math.floor((b.getTime() - a.getTime()) / 60000);
+    const v = m < 1 ? t("dur_lt_m") : m < 60 ? t("dur_m", m) : t("dur_h_m", Math.floor(m / 60), m % 60);
+    return (se.ended === "interrupted" ? "~" : "") + v;
+  }
+  async function clearSessions() {
+    clearing = false;
+    await store.act(() => Core.ClearSessions());
+    await load();
   }
   $effect(() => {
     void period;
@@ -123,11 +153,47 @@
       </div>
     {/each}
   </div>
+  <div class="card">
+    <div class="row nowrap"><h3 class="grow">{t("sessions_title")}</h3>
+      {#if sessions.length}<button class="btn flat" onclick={() => (clearing = true)}>{t("sessions_clear")}</button>{/if}</div>
+    {#if !sessions.length}<div class="hint">{t("sessions_empty")}</div>{/if}
+    {#each showAll ? sessions : sessions.slice(0, 20) as se, i (i + se.start)}
+      <div class="sess">
+        <div class="row nowrap">
+          <span class="grow ellipsis sname">{se.name}</span>
+          {#if se.running}<span class="pill teal">{t("session_running")}</span>{/if}
+          <span class="pill">{se.mode === "vpn" ? "VPN" : t("mode_proxy")}</span>
+          <b class="mono">{length(se)}</b>
+        </div>
+        {#if (se.hops ?? []).length > 1 || ((se.hops ?? []).length === 1 && se.hops?.[0] !== se.name)}
+          <div class="hint ellipsis">{(se.hops ?? []).join(" → ")}</div>
+        {/if}
+        <div class="row nowrap hint">
+          <span class="grow">{range(se)}</span>
+          <span class="mono">↓ {bytes(se.down)}</span><span class="mono">↑ {bytes(se.up)}</span>
+        </div>
+        {#if se.ended === "interrupted"}<div class="hint">{t("session_interrupted")}</div>{/if}
+      </div>
+    {/each}
+    {#if !showAll && sessions.length > 20}
+      <button class="btn flat" onclick={() => (showAll = true)}>{t("sessions_show_all", sessions.length)}</button>
+    {/if}
+  </div>
   <div class="row">
     <span class="hint grow">{t("stats_hint")}</span>
     <button class="btn flat danger" onclick={() => (resetting = true)}>{t("stats_reset")}</button>
   </div>
 </div>
+
+{#if clearing}
+  <Modal title={t("sessions_clear_q")} onclose={() => (clearing = false)}>
+    {#snippet actions()}
+      <button class="btn flat" onclick={() => (clearing = false)}>{t("cancel")}</button>
+      <button class="btn p" onclick={clearSessions}>{t("delete")}</button>
+    {/snippet}
+    <div></div>
+  </Modal>
+{/if}
 
 {#if resetting}
   <Modal title={t("stats_reset_q")} onclose={() => (resetting = false)}>
@@ -140,6 +206,9 @@
 {/if}
 
 <style>
+  .sess { padding: 10px 0; border-top: 1px solid var(--line2); display: grid; gap: 2px; }
+  .sess:first-of-type { border-top: none; }
+  .sname { font-size: 15px; }
   .page { display: grid; gap: 16px; align-content: start; max-width: 960px; }
   .totals { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
   .totals div { display: grid; gap: 4px; }

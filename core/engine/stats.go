@@ -125,6 +125,7 @@ func (e *Engine) sampleStatsLocked(save bool) {
 		in, out := delta(up, r.up), delta(down, r.down)
 		dIn, dOut := delta(dUp, r.dUp), delta(dDown, r.dDown)
 		r.up, r.down, r.dUp, r.dDown = up, down, dUp, dDown
+		e.sessionAddLocked(in, out, min(dIn, in)+min(dOut, out))
 		if in+out > 0 {
 			e.loadStatsLocked()
 			day := time.Now().Format(time.DateOnly)
@@ -153,6 +154,10 @@ func (e *Engine) sampleStatsLocked(save bool) {
 	}
 	if e.statRun.dirty && (save || time.Since(e.statRun.savedAt) > time.Minute) {
 		e.saveStatsLocked()
+	}
+	if e.sess != nil && (save || time.Since(e.sessSaved) > time.Minute) {
+		e.sessionCheckpointLocked()
+		e.sessSaved = time.Now()
 	}
 }
 

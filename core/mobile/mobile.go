@@ -417,6 +417,12 @@ func (c *Core) StatsJSON(days int) string { return toJSON(c.e.Stats(days)) }
 // ResetStats deletes the traffic statistics.
 func (c *Core) ResetStats() error { return wrap(c.e.ResetStats()) }
 
+// SessionsJSON returns the session log, newest first, at most limit entries (0: all) (D44).
+func (c *Core) SessionsJSON(limit int) string { return toJSON(c.e.Sessions(limit)) }
+
+// ClearSessions deletes the session log.
+func (c *Core) ClearSessions() error { return wrap(c.e.ClearSessions()) }
+
 // Forget deletes all data.
 func (c *Core) Forget() error { return wrap(c.e.Forget()) }
 

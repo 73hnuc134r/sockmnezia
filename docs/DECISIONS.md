@@ -459,3 +459,17 @@ Both apps follow one set of tokens, approved as mockups first.
 - **Country.** From the local geo database only (core `geo.LookupCountry`), never an online service; so a host
   given as a domain name has no country until a test reports the exit's.
 
+## D44 · Session log (2026-11-29)
+
+Each run of the proxy is one record (`core/engine/sessions.go`, `sessions.json`): start, end, the chain or server
+and its hops by name as they were then (the user asked for full names), mode, traffic (and how much of it went
+direct). A restart through the same chain/server in the same mode (a settings change) continues the session;
+another chain/server or mode closes it as "switched" and opens a new one.
+
+- **No extra work for the battery.** The log is updated where the statistics are already sampled (start, stop,
+  restart, status reads) and written at most once a minute while running, plus at start and stop. No timer.
+- **Killed runs.** An open session found when the log is first loaded (this process has none yet) ended without
+  Stop: it is closed at its last checkpoint and marked "interrupted" (end approximate, at most about a minute off).
+- **Retention.** Local only, 90 days and at most 1000 sessions; Clear deletes it (a running session restarts
+  from now).
+

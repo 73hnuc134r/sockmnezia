@@ -10,6 +10,17 @@
     <string name="mode_vpn_long">Всё устройство (VPN)</string>
     <string name="off">Выкл.</string>
     <string name="chain_hops">Узлы</string>
+    <string name="sessions_title">Сеансы</string>
+    <string name="sessions_empty">Сеансов пока нет.</string>
+    <string name="sessions_clear">Очистить</string>
+    <string name="sessions_clear_q">Удалить журнал сеансов?</string>
+    <string name="sessions_show_all">Показать все (%1$d)</string>
+    <string name="session_now">сейчас</string>
+    <string name="session_running">Работает</string>
+    <string name="session_interrupted">Завершён без остановки (приложение было закрыто); время окончания примерное.</string>
+    <string name="dur_h_m">%1$d ч %2$d мин</string>
+    <string name="dur_m">%1$d мин</string>
+    <string name="dur_lt_m">&lt; 1 мин</string>
     <string name="your_rules">Ваши правила</string>
     <string name="first_match_wins">срабатывает первое</string>
     <string name="not_matched">Не подошло ни одно правило</string>

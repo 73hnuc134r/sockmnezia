@@ -277,4 +277,8 @@ object Core {
     suspend fun stats(days: Int): List<StatsDay> =
         call { CoreJson.decodeFromString(ListSerializer(StatsDay.serializer()), it.statsJSON(days.toLong())) }.also { lastStats[days] = it }
     suspend fun resetStats() = call { it.resetStats() }
+    suspend fun sessions(limit: Int = 0): List<Session> =
+        call { CoreJson.decodeFromString(ListSerializer(Session.serializer()), it.sessionsJSON(limit.toLong())) }.also { lastSessions = it }
+    suspend fun clearSessions() = call { it.clearSessions() }
+    @Volatile var lastSessions: List<Session> = emptyList(); private set
 }

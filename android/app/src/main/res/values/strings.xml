@@ -11,6 +11,17 @@
     <string name="mode_vpn_long">Whole device (VPN)</string>
     <string name="off">Off</string>
     <string name="chain_hops">Hops</string>
+    <string name="sessions_title">Sessions</string>
+    <string name="sessions_empty">No sessions yet.</string>
+    <string name="sessions_clear">Clear</string>
+    <string name="sessions_clear_q">Delete the session log?</string>
+    <string name="sessions_show_all">Show all (%1$d)</string>
+    <string name="session_now">now</string>
+    <string name="session_running">Running</string>
+    <string name="session_interrupted">Ended without a stop (the app was closed); the end time is approximate.</string>
+    <string name="dur_h_m">%1$d h %2$d min</string>
+    <string name="dur_m">%1$d min</string>
+    <string name="dur_lt_m">&lt; 1 min</string>
     <string name="your_rules">Your rules</string>
     <string name="first_match_wins">first match wins</string>
     <string name="not_matched">Not matched by any rule</string>

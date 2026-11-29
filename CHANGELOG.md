@@ -5,6 +5,9 @@ shown in the app's update card. Write for people using the app, not for develope
 
 ## 1.1.12
 
+- Stats: a session log. Each run of the proxy with its start and end time, how long it ran, the chain or
+  server and its hops (names as they were then), proxy or VPN, and traffic. Kept on the phone only, for 90 days;
+  "Clear" deletes it. A run that ended because Android closed the app is marked, with an approximate end.
 - Home: Received comes before Sent, as on the Stats tab.
 
 ## 1.1.11

@@ -4,6 +4,11 @@ Each `## <version>` section becomes the GitHub release notes for the `desktop-v<
 (`tool/changelog.sh <version> desktop`). The Android app has its own changelog (`CHANGELOG.md`). Write for people
 using the app.
 
+## 0.1.7
+
+- Stats: a session log. Each run with its start and end time, length, the chain or server and its hops (names as
+  they were then), mode, and traffic. Kept on this computer only, for 90 days; "Clear" deletes it.
+
 ## 0.1.6
 
 - Servers & chains: the ping always shows the exit country, also when it is the same as the host's.

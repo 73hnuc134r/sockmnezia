@@ -42,6 +42,9 @@ type Engine struct {
 	tun       *tunMode // the desktop TUN while it runs (D40), nil otherwise
 	stats     *statsStore
 	statRun   statsRun
+	sessions  *sessionStore
+	sess      *Session  // the open session while the proxy runs (D44)
+	sessSaved time.Time // when the open session was last checkpointed
 	startedAt time.Time
 	lastErr   *Error
 
@@ -511,6 +514,9 @@ func (e *Engine) Start(ctx context.Context) error {
 		return nil
 	}
 	err := e.startLocked()
+	if err != nil {
+		e.sessionEndLocked(SessionStopped) // nothing runs any more
+	}
 	e.lastErr = Classify(err)
 	return e.lastErrOrNil()
 }
@@ -545,6 +551,7 @@ func (e *Engine) startLocked() error {
 	e.inst = inst
 	e.startedAt = time.Now()
 	e.statsStartLocked()
+	e.sessionStartLocked()
 	hops := 0
 	if c := e.activeChainLocked(); c != nil {
 		hops = len(c.Hops)
@@ -585,6 +592,7 @@ func (e *Engine) Stop() {
 func (e *Engine) stopLocked() {
 	if e.inst != nil {
 		e.sampleStatsLocked(true)
+		e.sessionEndLocked(SessionStopped)
 		e.inst.Close()
 		e.inst = nil
 		runner.Record("info", "proxy stopped")

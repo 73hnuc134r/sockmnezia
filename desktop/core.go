@@ -329,3 +329,9 @@ func (c *Core) Forget() error { return c.touch(c.e.Forget()) }
 func (c *Core) Stats(days int) []engine.StatsDay { return c.e.Stats(days) }
 
 func (c *Core) ResetStats() error { return wrap(c.e.ResetStats()) }
+
+// Sessions returns the session log, newest first, at most limit entries (0: all) (D44).
+func (c *Core) Sessions(limit int) []engine.Session { return c.e.Sessions(limit) }
+
+// ClearSessions deletes the session log.
+func (c *Core) ClearSessions() error { return wrap(c.e.ClearSessions()) }

@@ -44,6 +44,13 @@ export function ClearLogs(): $CancellablePromise<void> {
     return $Call.ByID(1241281389);
 }
 
+/**
+ * ClearSessions deletes the session log.
+ */
+export function ClearSessions(): $CancellablePromise<void> {
+    return $Call.ByID(563086187);
+}
+
 export function ClearTests(): $CancellablePromise<void> {
     return $Call.ByID(3480390951);
 }
@@ -163,6 +170,13 @@ export function ServerEdit(id: string): $CancellablePromise<$models.ServerEdit> 
 
 export function Servers(): $CancellablePromise<engine$0.ServerView[] | null> {
     return $Call.ByID(3064290527);
+}
+
+/**
+ * Sessions returns the session log, newest first, at most limit entries (0: all) (D44).
+ */
+export function Sessions(limit: number): $CancellablePromise<engine$0.Session[] | null> {
+    return $Call.ByID(697266496, limit);
 }
 
 export function SetActiveChain(id: string): $CancellablePromise<void> {

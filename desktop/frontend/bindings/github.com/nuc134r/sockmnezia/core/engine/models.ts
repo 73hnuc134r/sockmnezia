@@ -250,6 +250,56 @@ export interface ServerView {
 }
 
 /**
+ * Session is one run of the proxy through one chain or server.
+ */
+export interface Session {
+    "start": string;
+
+    /**
+     * zero while it runs
+     */
+    "end"?: string;
+
+    /**
+     * the last checkpoint
+     */
+    "last_seen": string;
+
+    /**
+     * SessionStopped, SessionSwitched or SessionInterrupted
+     */
+    "ended"?: string;
+
+    /**
+     * "chain:<id>" or "server:<id>"
+     */
+    "key": string;
+
+    /**
+     * the chain's or server's name then
+     */
+    "name": string;
+
+    /**
+     * the hops' names then
+     */
+    "hops"?: string[] | null;
+
+    /**
+     * ModeProxy or ModeVPN
+     */
+    "mode": string;
+    "up": number;
+    "down": number;
+
+    /**
+     * of which sent around the proxy by the rules (both ways)
+     */
+    "direct"?: number;
+    "running"?: boolean;
+}
+
+/**
  * Settings is the editable part of the state.
  */
 export interface Settings {

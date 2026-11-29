@@ -56,6 +56,8 @@ import io.nuc134r.sockmnezia.ui.Section
 import io.nuc134r.sockmnezia.ui.GroupRow
 import io.nuc134r.sockmnezia.ui.Island
 import io.nuc134r.sockmnezia.ui.TipRow
+import io.nuc134r.sockmnezia.ui.Pill
+import io.nuc134r.sockmnezia.ui.theme.LocalLevels
 import androidx.compose.material3.LinearProgressIndicator
 import io.nuc134r.sockmnezia.ui.act
 import io.nuc134r.sockmnezia.ui.formatBytes
@@ -73,9 +75,13 @@ fun StatsScreen() {
     var reset by remember { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
     var selected by remember(period) { mutableStateOf<Int?>(null) }
+    var sessions by remember { mutableStateOf(Core.lastSessions) }
+    var clearSessions by remember { mutableStateOf(false) }
+    var allSessions by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(period, reload) {
         while (true) {
             runCatching { days = Core.stats(period) }
+            runCatching { sessions = Core.sessions(SessionsLimit) }
             delay(5000)
         }
     }
@@ -175,10 +181,35 @@ fun StatsScreen() {
                 }
             }
         }
+        Island(title = stringResource(R.string.sessions_title), trailing = {
+            if (sessions.isNotEmpty()) TextButton(onClick = { clearSessions = true }) { Text(stringResource(R.string.sessions_clear)) }
+        }) {
+            if (sessions.isEmpty()) TipRow(stringResource(R.string.sessions_empty))
+            val shown = if (allSessions) sessions else sessions.take(SessionsShown)
+            shown.forEachIndexed { i, se -> GroupRow(i, shown.size) { SessionRow(se, Modifier.weight(1f)) } }
+            if (!allSessions && sessions.size > SessionsShown) {
+                TextButton(onClick = { allSessions = true }, modifier = Modifier.padding(start = 4.dp)) {
+                    Text(stringResource(R.string.sessions_show_all, sessions.size))
+                }
+            }
+        }
         Hint(stringResource(R.string.stats_hint), modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
         TextButton(onClick = { reset = true }, modifier = Modifier.padding(horizontal = 12.dp)) { Text(stringResource(R.string.stats_reset)) }
     }
 
+    if (clearSessions) {
+        AlertDialog(
+            onDismissRequest = { clearSessions = false },
+            title = { Text(stringResource(R.string.sessions_clear_q)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    clearSessions = false
+                    scope.act(ctx, snackbar) { Core.clearSessions(); reload++ }
+                }) { Text(stringResource(R.string.delete)) }
+            },
+            dismissButton = { TextButton(onClick = { clearSessions = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
     if (reset) {
         AlertDialog(
             onDismissRequest = { reset = false },
@@ -239,5 +270,71 @@ private fun DayDetail(day: StatsDay?, chainColor: Color, directColor: Color) {
             Legend(chainColor, stringResource(R.string.stats_through_chain, formatBytes(up + down - direct)))
             Legend(directColor, stringResource(R.string.stats_direct, formatBytes(direct)))
         }
+    }
+}
+
+/** Sessions fetched (the core keeps up to 1000) and shown before "Show all". */
+private const val SessionsLimit = 300
+private const val SessionsShown = 15
+
+/** Go writes a zero time.Time for "not ended yet". */
+private fun parseTime(s: String?): java.time.ZonedDateTime? = s?.let {
+    runCatching { java.time.OffsetDateTime.parse(it).atZoneSameInstant(java.time.ZoneId.systemDefault()) }.getOrNull()
+}?.takeIf { it.year > 1 }
+
+@Composable
+private fun duration(d: java.time.Duration): String {
+    val m = d.toMinutes()
+    return when {
+        m < 1 -> stringResource(R.string.dur_lt_m)
+        m < 60 -> stringResource(R.string.dur_m, m.toInt())
+        else -> stringResource(R.string.dur_h_m, (m / 60).toInt(), (m % 60).toInt())
+    }
+}
+
+/** One session: name and duration; the hops; "Sat 28 Nov, 14:02 – 15:40" with ↓ ↑; mode and how it ended. */
+@Composable
+private fun SessionRow(se: io.nuc134r.sockmnezia.core.Session, modifier: Modifier = Modifier) {
+    val locale = LocalConfiguration.current.locales[0]
+    val start = parseTime(se.start)
+    val end = parseTime(se.end)
+    val interrupted = se.ended == "interrupted"
+    val cs = MaterialTheme.colorScheme
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(se.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            if (se.running) Pill(stringResource(R.string.session_running), cs.primaryContainer, cs.onPrimaryContainer)
+            if (start != null) {
+                val d = java.time.Duration.between(start, end ?: java.time.ZonedDateTime.now())
+                Text((if (interrupted) "~" else "") + duration(d), style = MaterialTheme.typography.labelLarge)
+            }
+        }
+        if (se.hops.size > 1 || (se.hops.size == 1 && se.hops[0] != se.name)) {
+            Text(
+                se.hops.joinToString(" → "), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val day = DateTimeFormatter.ofPattern("EEE d MMM, HH:mm", locale)
+            val time = DateTimeFormatter.ofPattern("HH:mm", locale)
+            val range = buildString {
+                if (start != null) append(start.format(day))
+                append(" – ")
+                when {
+                    se.running -> append(stringResource(R.string.session_now))
+                    end == null -> {}
+                    start != null && end.toLocalDate() == start.toLocalDate() -> append((if (interrupted) "~" else "") + end.format(time))
+                    else -> append((if (interrupted) "~" else "") + end.format(day))
+                }
+            }
+            Text(range, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, modifier = Modifier.weight(1f))
+            Pill(if (se.mode == "vpn") "VPN" else stringResource(R.string.mode_proxy), LocalLevels.current.pill, cs.onSurfaceVariant)
+        }
+        Text(
+            "↓ ${formatBytes(se.down)}   ↑ ${formatBytes(se.up)}",
+            style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
+        )
+        if (interrupted) Text(stringResource(R.string.session_interrupted), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
     }
 }
