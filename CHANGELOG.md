@@ -3,6 +3,10 @@
 Each `## <version>` section becomes the GitHub release notes for that tag (tool/changelog.sh) and is
 shown in the app's update card. Write for people using the app, not for developers.
 
+## 1.1.13
+
+- Server list: tapping a failed ping tests again right away, without the error message first.
+
 ## 1.1.12
 
 - Stats: a session log. Each run of the proxy with its start and end time, how long it ran, the chain or

@@ -31,7 +31,6 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.SnackbarResult
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.foundation.layout.Arrangement
@@ -464,27 +463,12 @@ private fun SwipeRow(shape: androidx.compose.ui.graphics.Shape, onTest: () -> Un
 }
 
 /** The last Test as a country+ping pill (the exit's country, also when it is the host's); tapping it runs a
- * test. A failure shows its reason in a snackbar when tapped. */
+ * test right away, failed or not. */
 @Composable
 private fun PingPill(last: TestResult?, testing: Boolean, onPrimary: Boolean = false, onTest: () -> Unit) {
-    val ctx = LocalContext.current
-    val snackbar = LocalSnackbar.current
-    val scope = rememberCoroutineScope()
     val country = last?.country?.takeIf { it.isNotBlank() }
-    val testLabel = stringResource(R.string.test)
     Box(
-        Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled = !testing) {
-            val err = last?.error
-            if (err == null) {
-                onTest()
-            } else {
-                // A failure explains itself first; testing again is the snackbar's action.
-                scope.launch {
-                    val r = snackbar.showSnackbar(errorText(ctx, CoreError(code = err)), actionLabel = testLabel, withDismissAction = true)
-                    if (r == SnackbarResult.ActionPerformed) onTest()
-                }
-            }
-        },
+        Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled = !testing, onClick = onTest),
     ) {
         when {
             testing -> CountryPing(null, null, text = stringResource(R.string.conn_testing), onPrimary = onPrimary)
