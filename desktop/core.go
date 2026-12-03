@@ -63,7 +63,10 @@ func (c *Core) TestChain(ctx context.Context) (TestResult, error) {
 	cx, cancel := timeout(ctx, 30*time.Second)
 	defer cancel()
 	ip, ms, country, err := c.e.TestChain(cx)
-	return TestResult{IP: ip, Ms: ms, Country: country}, wrap(err)
+	if err != nil {
+		return TestResult{}, wrap(err)
+	}
+	return TestResult{IP: ip, Ms: ms, Country: country, ExitIsEntry: c.e.ExitIsEntry(cx, ip)}, nil
 }
 
 // TestSaved measures a saved chain or single server without selecting it (the running proxy is untouched).
@@ -79,6 +82,8 @@ type TestResult struct {
 	IP      string `json:"ip"`
 	Ms      int64  `json:"ms"`
 	Country string `json:"country"`
+	// ExitIsEntry (TestChain only): sites see the address this computer connects to (D45).
+	ExitIsEntry bool `json:"exit_is_entry"`
 }
 
 func (c *Core) ClearTests() error { return wrap(c.e.ClearTests()) }

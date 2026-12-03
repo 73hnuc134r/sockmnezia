@@ -108,6 +108,7 @@ h1 { font-size: 28px; line-height: 36px; } h2 { font-size: 22px; line-height: 28
 .pill.tonal { background: var(--secondary-c); color: var(--on-secondary-c); }
 .pill.blue { background: var(--tertiary-c); color: var(--on-tertiary-c); }
 .pill.red { background: var(--error-c); color: var(--on-error-c); }
+.pill.amber { background: var(--amber-c); color: var(--on-amber-c); cursor: help; }
 .pill.teal { background: var(--primary-c); color: var(--on-primary-c); }
 .cc { font: 700 10px/14px var(--ui); padding: 0 4px; border-radius: 4px; background: var(--tertiary-c); color: var(--on-tertiary-c); letter-spacing: 0.02em; }
 

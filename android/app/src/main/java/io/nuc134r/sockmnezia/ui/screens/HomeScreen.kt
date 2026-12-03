@@ -122,6 +122,13 @@ fun HomeScreen(nav: NavController) {
             Island { TipRow(pluralStringResource(R.plurals.auth_failures, status.authFailures.toInt(), status.authFailures.toInt()), warn = true) }
         }
 
+        // Sites see the entry server's address: apps that report the device's IP can get it blocked (D45).
+        val probe by Core.probe.collectAsState()
+        val exposed = (probe as? io.nuc134r.sockmnezia.core.Probe.Done)?.result?.takeIf { it.exitIsEntry }
+        AnimatedVisibility(exposed != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+            Island { TipRow(stringResource(R.string.exit_is_entry, exposed?.ip.orEmpty()), warn = true) }
+        }
+
         // The active chain (or single server): name, then the hops with country, ping and pills.
         Section(stringResource(if (status.serverId != null) R.string.active_server else R.string.active_chain)) {
             if (status.chainId == null && status.serverId == null) {

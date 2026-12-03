@@ -76,11 +76,23 @@
     await store.act(() => Core.SetActiveChain(id));
   }
 
+  // Interleaved by entry host, so tests running at once go to different servers: several TLS handshakes to one
+  // server name in a burst can make DPI freeze it (D45; the core also gives each host one test at a time).
   function testAll() {
-    void store.testAll([
-      ...chains.filter((c) => !c.error).map((c) => ({ chain: c.id, server: "" })),
-      ...servers.map((s) => ({ chain: "", server: s.id })),
-    ]);
+    const addr = (id?: string) => store.servers.find((s) => s.id === id)?.address ?? "";
+    const items = [
+      ...chains.filter((c) => !c.error).map((c) => {
+        const h = c.hops?.[0];
+        return { host: h?.kind === "amnezia" ? "amnezia" : addr(h?.server), chain: c.id, server: "" };
+      }),
+      ...servers.map((s) => ({ host: s.address ?? "", chain: "", server: s.id })),
+    ];
+    const byHost = new Map<string, { chain: string; server: string }[]>();
+    for (const { host, ...it } of items) byHost.set(host, [...(byHost.get(host) ?? []), it]);
+    const lists = [...byHost.values()];
+    const order: { chain: string; server: string }[] = [];
+    for (let i = 0; lists.some((l) => i < l.length); i++) for (const l of lists) if (i < l.length) order.push(l[i]);
+    void store.testAll(order);
   }
 
   async function confirmDelete() {

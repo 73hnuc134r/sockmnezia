@@ -44,6 +44,8 @@ type VPNOptions struct {
 	LAN        string   `json:"lan"`
 	Apps       string   `json:"apps"`
 	AppList    []string `json:"app_list,omitempty"` // Android package names
+	// ClosePorts closes the SOCKS/HTTP ports while the VPN runs (D45).
+	ClosePorts bool `json:"close_ports,omitempty"`
 }
 
 func defaultVPNOptions() VPNOptions {
@@ -206,7 +208,7 @@ func (e *Engine) vpnSpecLocked() *xrayconf.VPN {
 	if e.vpnFD < 0 {
 		return nil
 	}
-	v := &xrayconf.VPN{MTU: vpnMTU}
+	v := &xrayconf.VPN{MTU: vpnMTU, NoPorts: e.st.Options.VPN.ClosePorts}
 	if mergeVPN(e.st.Options.VPN).DNS == VPNDNSDoH {
 		v.DoH = append([]string(nil), dohURLs...)
 	}

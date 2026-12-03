@@ -473,4 +473,9 @@ export interface VPNOptions {
      * Android package names
      */
     "app_list"?: string[] | null;
+
+    /**
+     * ClosePorts closes the SOCKS/HTTP ports while the VPN runs (D45).
+     */
+    "close_ports"?: boolean;
 }

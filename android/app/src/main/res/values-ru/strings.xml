@@ -21,6 +21,11 @@
     <string name="dur_h_m">%1$d ч %2$d мин</string>
     <string name="dur_m">%1$d мин</string>
     <string name="dur_lt_m">&lt; 1 мин</string>
+    <string name="exit_is_entry">Сайты видят %1$s — адрес, к которому вы подключаетесь. Приложения, сообщающие ваш IP, могут привести к блокировке этого сервера: используйте цепочку, где последний сервер другой.</string>
+    <string name="tcp_reality_hint">VLESS + Reality поверх обычного TCP часто замедляют (зависает после первых килобайт). Транспорт XHTTP надёжнее.</string>
+    <string name="vpn_split_warning">VPN используют не все приложения. Это не скрывает сервер, а приложения вне VPN могут связать два ваших адреса. Надёжнее пускать через VPN всё.</string>
+    <string name="vpn_close_ports">Закрывать порты прокси в режиме VPN</string>
+    <string name="vpn_close_ports_hint">Даже с паролем открытый порт на телефоне показывает сканирующим приложениям, что установлен прокси. Приложения, настроенные на прокси, не работают, пока включён VPN.</string>
     <string name="your_rules">Ваши правила</string>
     <string name="first_match_wins">срабатывает первое</string>
     <string name="not_matched">Не подошло ни одно правило</string>

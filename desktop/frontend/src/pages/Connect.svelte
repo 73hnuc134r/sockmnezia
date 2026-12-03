@@ -17,7 +17,7 @@
 
   // The exit test belongs to one selection: it is cleared when the chain or server changes or the proxy stops,
   // so an old result never shows next to a new selection.
-  type Probe = { state: "idle" | "testing" | "failed"; key: string } | { state: "done"; key: string; ip: string; ms: number; country: string };
+  type Probe = { state: "idle" | "testing" | "failed"; key: string } | { state: "done"; key: string; ip: string; ms: number; country: string; exit_is_entry: boolean };
   let probe = $state<Probe>({ state: "idle", key: "" });
   const key = $derived(`${st?.chain_id ?? ""}/${st?.server_id ?? ""}/${st?.running ? st.started_at : "off"}`);
   $effect(() => {
@@ -128,6 +128,7 @@
         <div class="hint">{t("chain_none")}</div>
       {/if}
       {#if st?.chain_error}<div class="hint warn">{errorText(st.chain_error)}</div>{/if}
+      {#if probe.state === "done" && probe.exit_is_entry}<div class="hint warn">{t("exit_is_entry", probe.ip)}</div>{/if}
       <span class="grow"></span>
       <div class="tiles">
         <div class="tile"><span class="tl">↓ {t("d_download")}</span><b>{st?.running ? rate(lastDown) : "—"}</b><Spark values={store.downRate} color="var(--primary)" /></div>

@@ -258,7 +258,8 @@ func TestUpdateOwnServer(t *testing.T) {
 func TestLastTestKept(t *testing.T) {
 	e, _ := Open(t.TempDir(), nil, "linux")
 	a, _ := e.AddOwnServer("trojan://p@a.example.com:443#a", "")
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	// Three tests, each waiting up to 0.6 s for its turn (D45) before failing to reach the server.
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	if e.LastTest("", a) != nil {
 		t.Fatal("result before any test")

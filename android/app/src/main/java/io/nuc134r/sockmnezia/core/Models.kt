@@ -134,6 +134,8 @@ data class VpnOptions(
     /** "all" | "only" | "except" */
     val apps: String = "all",
     @SerialName("app_list") val appList: List<String> = emptyList(),
+    /** No SOCKS/HTTP ports while the VPN runs (D45). */
+    @SerialName("close_ports") val closePorts: Boolean = false,
 )
 
 /** Parameters for VpnService.Builder, computed by the core (engine.VPNInterface). */
@@ -334,7 +336,13 @@ data class Preset(val id: String, val rules: List<Rule>? = null)
 data class LogLine(val t: Long, val level: String, val msg: String)
 
 @Serializable
-data class ChainResult(val ip: String, val ms: Long, val country: String = "")
+data class ChainResult(
+    val ip: String,
+    val ms: Long,
+    val country: String = "",
+    /** Sites see the address the phone connects to (D45). */
+    @SerialName("exit_is_entry") val exitIsEntry: Boolean = false,
+)
 
 /** State of the on-demand exit address / ping check shown in the connection bar. */
 sealed interface Probe {

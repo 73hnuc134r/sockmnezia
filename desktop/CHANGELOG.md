@@ -4,6 +4,14 @@ Each `## <version>` section becomes the GitHub release notes for the `desktop-v<
 (`tool/changelog.sh <version> desktop`). The Android app has its own changelog (`CHANGELOG.md`). Write for people
 using the app.
 
+## 0.1.8
+
+- After a connection check, Connect warns when sites see the same address you connect to: apps that report your
+  IP can get that server blocked. Use a chain whose last server is a different one.
+- Test all no longer hits one server with several connections at once: one test per server at a time, in a
+  mixed order.
+- VLESS + Reality over plain TCP gets an amber "TCP" label (often throttled); hover it for why.
+
 ## 0.1.7
 
 - Stats: a session log. Each run with its start and end time, length, the chain or server and its hops (names as

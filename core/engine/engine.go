@@ -45,6 +45,7 @@ type Engine struct {
 	sessions  *sessionStore
 	sess      *Session  // the open session while the proxy runs (D44)
 	sessSaved time.Time // when the open session was last checkpointed
+	hostTurns sync.Map  // entry host -> chan struct{} (capacity 1): tests take turns per host (D45)
 	startedAt time.Time
 	lastErr   *Error
 
@@ -739,7 +740,12 @@ func (e *Engine) TestSaved(ctx context.Context, chainID, serverID string) (ip st
 		c = e.chainLocked(chainID)
 	}
 	e.mu.Unlock()
+	release, err := e.hostTurn(ctx, c)
+	if err != nil {
+		return "", 0, "", newErr(CodeNetwork, err) // gave up waiting for its turn; the old result stays
+	}
 	ip, ms, country, err = e.testHops(ctx, c)
+	release()
 	// Remember it for the lists (a cancelled test leaves the previous result).
 	if ctx.Err() == nil {
 		r := TestResult{At: time.Now(), Ms: ms, IP: ip, Country: country}

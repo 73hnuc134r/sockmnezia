@@ -127,4 +127,9 @@ export interface TestResult {
     "ip": string;
     "ms": number;
     "country": string;
+
+    /**
+     * ExitIsEntry (TestChain only): sites see the address this computer connects to (D45).
+     */
+    "exit_is_entry": boolean;
 }

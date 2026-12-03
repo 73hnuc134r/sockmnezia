@@ -1,6 +1,8 @@
 package io.nuc134r.sockmnezia.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -113,6 +115,7 @@ fun ServerTags(protocol: String, security: String, network: String, port: Int, m
             security.isNotBlank() && protocol != "shadowsocks" -> Pill(security, cs.errorContainer, cs.onErrorContainer)
         }
         if (network.isNotBlank() && network != "tcp" && network != "raw") Pill(networkLabel(network), tonal, onTonal)
+        if (rawTcpReality(protocol, security, network)) TcpPill()
         if (port > 0) Pill("$port", neutral, onNeutral)
     }
 }
@@ -137,4 +140,23 @@ fun HopTags(h: HopInfo, modifier: Modifier = Modifier, withPort: Boolean = true,
     } else if (!h.missing) {
         ServerTags(h.protocol, h.security, h.network, if (withPort) h.port else 0, modifier, onPrimary)
     }
+}
+
+/** VLESS + Reality over plain TCP: reported throttled in Russia since early 2026 (D45). */
+fun rawTcpReality(protocol: String, security: String, network: String) =
+    protocol == "vless" && security == "reality" && (network.isBlank() || network == "tcp" || network == "raw")
+
+/** An amber "TCP" pill; tapping it says why. */
+@Composable
+private fun TcpPill() {
+    val levels = io.nuc134r.sockmnezia.ui.theme.LocalLevels.current
+    val snackbar = LocalSnackbar.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val text = stringResource(R.string.tcp_reality_hint)
+    Pill(
+        "TCP", levels.warn, levels.onWarn,
+        Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(6.dp)).clickable {
+            scope.launch { snackbar.showSnackbar(text, withDismissAction = true) }
+        },
+    )
 }

@@ -30,6 +30,7 @@ import io.nuc134r.sockmnezia.ui.GroupGap
 import io.nuc134r.sockmnezia.ui.GroupRow
 import io.nuc134r.sockmnezia.ui.Island
 import io.nuc134r.sockmnezia.ui.RowText
+import io.nuc134r.sockmnezia.ui.TipRow
 import io.nuc134r.sockmnezia.ui.rememberStarter
 import io.nuc134r.sockmnezia.ui.theme.UiPrefs
 import androidx.compose.material3.MaterialTheme
@@ -332,6 +333,12 @@ private fun VpnSettings(nav: NavController, s: Settings) {
             OutlinedButton(onClick = { nav.navigate(Routes.vpnApps(v.apps)) }) {
                 Text(pluralStringResource(R.plurals.vpn_apps_chosen, v.appList.size, v.appList.size))
             }
+            // Split tunnelling doesn't hide the entry and lets apps link the two addresses (D45).
+            TipRow(stringResource(R.string.vpn_split_warning), warn = true)
+        }
+        GroupRow(0, 1) {
+            RowText(stringResource(R.string.vpn_close_ports), Modifier.weight(1f), subtitle = stringResource(R.string.vpn_close_ports_hint))
+            Switch(v.closePorts, { save(v.copy(closePorts = it)) })
         }
     }
 }

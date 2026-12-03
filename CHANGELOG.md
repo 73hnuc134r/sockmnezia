@@ -3,6 +3,16 @@
 Each `## <version>` section becomes the GitHub release notes for that tag (tool/changelog.sh) and is
 shown in the app's update card. Write for people using the app, not for developers.
 
+## 1.1.14
+
+- After you check the connection, Home warns when sites see the same address you connect to: apps that report
+  your IP can get that server blocked. Use a chain whose last server is a different one.
+- Test all and single tests no longer hit one server with several connections at once (a burst of TLS
+  handshakes can make DPI freeze a server for minutes): one test per server at a time, in a mixed order.
+- VLESS + Reality over plain TCP gets an amber "TCP" label (often throttled); tap it for why.
+- VPN settings: a warning when only some apps use the VPN, and a new option to close the proxy ports while the
+  VPN runs, so apps scanning the phone don't find them.
+
 ## 1.1.13
 
 - Server list: tapping a failed ping tests again right away, without the error message first.

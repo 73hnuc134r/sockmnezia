@@ -394,6 +394,22 @@ func TestVPNMode(t *testing.T) {
 	}
 }
 
+// With NoPorts the VPN runs with the tun inbound only: no SOCKS or HTTP port to find on 127.0.0.1 (D45).
+// Proxy mode always keeps its ports.
+func TestVPNNoPorts(t *testing.T) {
+	hops := []Hop{OwnHop(own(t, vpsLink))}
+	in := goodIn
+	in.HTTPPort = in.SocksPort + 1
+	ins := build(t, Spec{Hops: hops, Inbound: in, VPN: &VPN{NoPorts: true}})["inbounds"].([]any)
+	if len(ins) != 1 || ins[0].(map[string]any)["protocol"] != "tun" {
+		t.Fatalf("ports left open: %v", ins)
+	}
+	ins = build(t, Spec{Hops: hops, Inbound: in, VPN: &VPN{}})["inbounds"].([]any)
+	if len(ins) != 3 {
+		t.Fatalf("ports missing without NoPorts: %v", ins)
+	}
+}
+
 func TestAuditVPN(t *testing.T) {
 	b, _ := Build(Spec{Hops: []Hop{OwnHop(own(t, vpsLink))}, Inbound: goodIn, VPN: &VPN{DoH: []string{"https://1.1.1.1/dns-query"}}})
 	if err := Audit(b); err != nil {
@@ -422,7 +438,11 @@ func TestAuditVPN(t *testing.T) {
 		"tun with a port": mutate(b, func(m map[string]any) {
 			m["inbounds"].([]any)[1].(map[string]any)["port"] = 1080
 		}),
-		"tun only, no proxy inbound": mutate(b, func(m map[string]any) { m["inbounds"] = m["inbounds"].([]any)[1:] }),
+		"proxy mode without any inbound": mutate(b, func(m map[string]any) { m["inbounds"] = []any{} }),
+	}
+	// A VPN with the tun inbound only is allowed since D45 (VPN.NoPorts).
+	if err := Audit(mutate(b, func(m map[string]any) { m["inbounds"] = m["inbounds"].([]any)[1:] })); err != nil {
+		t.Errorf("tun only rejected: %v", err)
 	}
 	for name, cfg := range cases {
 		if Audit(cfg) == nil {

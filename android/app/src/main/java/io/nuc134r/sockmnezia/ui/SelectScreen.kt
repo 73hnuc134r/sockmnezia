@@ -92,6 +92,17 @@ import kotlinx.coroutines.sync.withPermit
 /** One entry of a row's ⋮ menu. */
 private class MenuAction(val label: String, val onClick: () -> Unit)
 
+/** One from each list in turn: [[a1, a2], [b1]] -> [a1, b1, a2]. */
+private fun <T> interleave(lists: List<List<T>>): List<T> {
+    val out = ArrayList<T>()
+    var i = 0
+    while (lists.any { i < it.size }) {
+        lists.forEach { if (i < it.size) out += it[i] }
+        i++
+    }
+    return out
+}
+
 /** Tests run at once by "Test all" (each starts a temporary Xray instance). */
 private const val TestConcurrency = 4
 
@@ -158,9 +169,16 @@ fun SelectScreen(nav: NavController, pickHop: String? = null) {
         runCatching { Core.clearTests() }
         runCatching { chains = Core.chains() }
         runCatching { servers = Core.ownServers() }
+        // Interleaved by entry host, so tests running at once go to different servers: several TLS handshakes
+        // to one server name in a burst can make DPI freeze it (D45; the core also gives each host one test at
+        // a time).
+        val addrOf = servers.associate { it.id to it.address }
+        val jobs = (if (picking) emptyList() else chains).map { c ->
+            (c.hops.firstOrNull()?.let { h -> if (h.isAmnezia) "amnezia" else addrOf[h.server] } ?: "") to
+                suspend { test("c:${c.id}") { Core.testSaved(chainId = c.id) } }
+        } + servers.map { s -> s.address to suspend { test("s:${s.id}") { Core.testSaved(serverId = s.id) } } }
         val sem = Semaphore(TestConcurrency)
-        ((if (picking) emptyList() else chains).map { c -> suspend { test("c:${c.id}") { Core.testSaved(chainId = c.id) } } } +
-            servers.map { s -> suspend { test("s:${s.id}") { Core.testSaved(serverId = s.id) } } })
+        interleave(jobs.groupBy({ it.first }, { it.second }).values.toList())
             .map { t -> async { sem.withPermit { t() } } }.awaitAll()
         testingAll = false
     }

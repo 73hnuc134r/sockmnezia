@@ -473,3 +473,22 @@ another chain/server or mode closes it as "switched" and opens a new one.
 - **Retention.** Local only, 90 days and at most 1000 sessions; Clear deletes it (a running session restarts
   from now).
 
+## D45 · Exposure hardening from the autumn-2026 blocking reports (2026-12-03)
+
+From an operator's write-up of per-IP blocking (Russian apps report the device's address; DPI freezes nodes on
+handshake bursts). Client-side measures:
+
+- **Exit = entry warning.** After a connection check the core compares the exit address with the first hop's
+  (names resolved): if equal, the UI warns that apps can learn and get the entry blocked. Chains already allow a
+  different exit; this makes the risk visible.
+- **No handshake bursts from tests.** Saved-chain/server tests take turns per entry host (one at a time, a
+  150–600 ms random pause first; waiting gives up with the test's context), and Test all interleaves by host.
+- **TCP + Reality label.** VLESS + Reality over raw TCP is reported throttled; shown with an amber "TCP" pill.
+- **Split tunnelling warning.** Per-app VPN doesn't hide the entry and lets apps link two addresses: warned.
+- **VPN without ports.** `VPNOptions.ClosePorts` → `xrayconf.VPN.NoPorts`: the VPN runs with the tun inbound only,
+  so no SOCKS/HTTP port exists on 127.0.0.1 for a scanning app to find. Audit now allows 0 proxy inbounds only in
+  a VPN config (proxy mode still needs the SOCKS port), with tests.
+
+Not changed: `domainStrategy` stays AsIs by default (resolving on the device sends DNS to the ISP; sniffing and
+`geosite:` rules cover domains), and the desktop system-proxy port stays unauthenticated (D30).
+

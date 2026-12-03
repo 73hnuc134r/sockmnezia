@@ -88,6 +88,9 @@ type VPN struct {
 	// System, on the desktop (TUN mode, D40), has Xray create the interface, its address and the system
 	// routes itself; nil on Android, where the VpnService does that and hands over a file descriptor.
 	System *SystemTUN
+	// NoPorts leaves out the SOCKS and HTTP inbounds while the VPN runs (Android option): even with a password,
+	// an open port on 127.0.0.1 tells an app that scans for it that a proxy is installed (D45).
+	NoPorts bool
 }
 
 // SystemTUN is the desktop TUN: Xray's tun inbound brings the interface up and routes into it, and binds
@@ -458,11 +461,15 @@ func Build(s Spec) ([]byte, error) {
 	in := s.Inbound
 	account := []any{map[string]any{"user": in.User, "pass": in.Pass}}
 	sniffing := map[string]any{"enabled": true, "destOverride": []any{"http", "tls", "quic"}, "routeOnly": true}
-	inbounds := []any{map[string]any{
-		"tag": TagSocksIn, "listen": in.Listen, "port": in.SocksPort, "protocol": "socks",
-		"settings": map[string]any{"auth": "password", "accounts": account, "udp": in.UDP, "ip": in.Listen},
-		"sniffing": sniffing,
-	}}
+	ports := s.VPN == nil || !s.VPN.NoPorts
+	var inbounds []any
+	if ports {
+		inbounds = append(inbounds, map[string]any{
+			"tag": TagSocksIn, "listen": in.Listen, "port": in.SocksPort, "protocol": "socks",
+			"settings": map[string]any{"auth": "password", "accounts": account, "udp": in.UDP, "ip": in.Listen},
+			"sniffing": sniffing,
+		})
+	}
 	var dnsCfg map[string]any
 	if v := s.VPN; v != nil {
 		mtu := v.MTU
@@ -524,7 +531,7 @@ func Build(s Spec) ([]byte, error) {
 			rules = append(rules[:n], append([]map[string]any{dnsRule}, rules[n:]...)...)
 		}
 	}
-	if in.HTTPPort != 0 {
+	if in.HTTPPort != 0 && ports {
 		inbounds = append(inbounds, map[string]any{
 			"tag": TagHTTPIn, "listen": in.Listen, "port": in.HTTPPort, "protocol": "http",
 			"settings": map[string]any{"accounts": account, "allowTransparent": false},
@@ -703,8 +710,13 @@ func Audit(cfg []byte) error {
 	if sysProxies > 1 {
 		return errors.New("more than one system-proxy inbound")
 	}
-	if n := len(ins) - tuns - sysProxies; n < 1 || n > 2 {
-		return errors.New("expected 1-2 proxy inbounds")
+	// A VPN may run without proxy ports (VPN.NoPorts, D45); otherwise the SOCKS port, and maybe HTTP, is there.
+	minPorts := 1
+	if vpn {
+		minPorts = 0
+	}
+	if n := len(ins) - tuns - sysProxies; n < minPorts || n > 2 {
+		return errors.New("expected 1-2 proxy inbounds (0-2 in a VPN)")
 	}
 	for _, x := range ins {
 		in, _ := x.(map[string]any)

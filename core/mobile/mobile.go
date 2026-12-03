@@ -168,7 +168,8 @@ func (c *Core) TestChainJSON() (string, error) {
 	if err != nil {
 		return "", wrap(err)
 	}
-	return toJSON(map[string]any{"ip": ip, "ms": ms, "country": country}), nil
+	// exit_is_entry: sites see the address the phone connects to (D45).
+	return toJSON(map[string]any{"ip": ip, "ms": ms, "country": country, "exit_is_entry": c.e.ExitIsEntry(cx, ip)}), nil
 }
 
 // ClearTests forgets every remembered Test result.
