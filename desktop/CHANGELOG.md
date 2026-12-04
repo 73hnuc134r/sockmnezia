@@ -4,6 +4,13 @@ Each `## <version>` section becomes the GitHub release notes for the `desktop-v<
 (`tool/changelog.sh <version> desktop`). The Android app has its own changelog (`CHANGELOG.md`). Write for people
 using the app.
 
+## 0.1.14
+
+- Servers & chains: one compact list with one-line rows (name, protocol pills, port and ping in columns) and
+  stronger section and host headers. Hosts fold into one line (click to show their servers); a filter opens them.
+- A little space between the status and the mode chip in the action bar.
+- No running dot on Connect in the sidebar any more: the status is always on screen.
+
 ## 0.1.13
 
 - The mode (SOCKS5, System proxy, TUN) is now a small chip at the end of the status in the action bar; it opens a

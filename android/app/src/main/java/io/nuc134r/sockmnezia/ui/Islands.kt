@@ -42,20 +42,21 @@ fun Island(
     modifier: Modifier = Modifier,
     title: String? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
+    compact: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
         modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp)
-            .clip(RoundedCornerShape(28.dp))
+            .padding(horizontal = 12.dp, vertical = if (compact) 4.dp else 6.dp)
+            .clip(RoundedCornerShape(if (compact) 24.dp else 28.dp))
             .background(LocalLevels.current.island)
             .animateContentSize()
-            .padding(start = 8.dp, end = 8.dp, top = if (title != null || trailing != null) 14.dp else 8.dp, bottom = 8.dp),
+            .padding(start = 8.dp, end = 8.dp, top = if (title != null || trailing != null) (if (compact) 10.dp else 14.dp) else (if (compact) 6.dp else 8.dp), bottom = if (compact) 6.dp else 8.dp),
         verticalArrangement = Arrangement.spacedBy(GroupGap),
     ) {
         if (title != null || trailing != null) {
-            Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = if (compact) 6.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (title != null) IslandTitle(title, Modifier.weight(1f))
                 trailing?.invoke(this)
             }
@@ -89,6 +90,7 @@ fun GroupRow(
     modifier: Modifier = Modifier,
     selected: Boolean = false,
     onClick: (() -> Unit)? = null,
+    compact: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 ) {
     val bg = if (selected) MaterialTheme.colorScheme.primaryContainer else LocalLevels.current.row
@@ -98,8 +100,8 @@ fun GroupRow(
             .clip(groupShape(index, count))
             .background(bg)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .heightIn(min = 56.dp)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .heightIn(min = if (compact) 48.dp else 56.dp)
+            .padding(horizontal = 14.dp, vertical = if (compact) 6.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         content = content,

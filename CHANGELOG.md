@@ -3,6 +3,11 @@
 Each `## <version>` section becomes the GitHub release notes for that tag (tool/changelog.sh) and is
 shown in the app's update card. Write for people using the app, not for developers.
 
+## 1.1.17
+
+- Servers list: tighter rows, and each host folds into one line (tap it to show its servers); the host of the
+  server in use is marked with a check.
+
 ## 1.1.16
 
 - Ping pills: tap one to test that chain, group or server (also on Home); long-press it to see the exit IP.

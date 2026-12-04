@@ -26,6 +26,7 @@ S = {  # key: (english, russian)
  "vpn_close_ports_hint": ("Even with a password, an open port on this phone tells apps that scan for it that a proxy is installed. Apps set up to use the proxy stop working while the VPN runs.", "Даже с паролем открытый порт на телефоне показывает сканирующим приложениям, что установлен прокси. Приложения, настроенные на прокси, не работают, пока включён VPN."),
  "title_group": ("Group", "Группа"), "group_new": ("New group", "Новая группа"),
  "selector_groups": ("Groups", "Группы"),
+ "expand": ("Show servers", "Показать серверы"), "collapse": ("Hide servers", "Скрыть серверы"),
  "group_name_hint": ("e.g. My servers", "например, Мои серверы"),
  "group_strategy": ("Use", "Использовать"),
  "group_fastest": ("Fastest", "Самый быстрый"), "group_any": ("Any live one", "Любой рабочий"),

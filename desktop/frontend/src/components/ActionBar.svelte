@@ -96,7 +96,7 @@
   .led { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--outline); flex: none; }
   .led.lit { background: var(--primary); border-color: var(--primary); }
   /* The mode chip at the end of the status; its menu opens upward. */
-  .modewrap { position: relative; flex: none; }
+  .modewrap { position: relative; flex: none; margin-left: 8px; }
   .chip { display: inline-flex; gap: 6px; align-items: center; height: 36px; padding: 0 10px 0 12px; border: 0; border-radius: 10px; cursor: pointer;
     background: color-mix(in srgb, currentColor 12%, transparent); color: inherit; font: 500 13.5px/18px var(--ui); white-space: nowrap; }
   .chip:hover:not(:disabled) { background: color-mix(in srgb, currentColor 18%, transparent); }

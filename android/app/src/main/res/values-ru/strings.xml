@@ -30,6 +30,8 @@
     <string name="title_group">Группа</string>
     <string name="group_new">Новая группа</string>
     <string name="selector_groups">Группы</string>
+    <string name="expand">Показать серверы</string>
+    <string name="collapse">Скрыть серверы</string>
     <string name="group_name_hint">например, Мои серверы</string>
     <string name="group_strategy">Использовать</string>
     <string name="group_fastest">Самый быстрый</string>

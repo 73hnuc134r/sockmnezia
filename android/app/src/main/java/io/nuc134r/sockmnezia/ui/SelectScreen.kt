@@ -1,6 +1,10 @@
 package io.nuc134r.sockmnezia.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -198,6 +202,8 @@ fun SelectScreen(nav: NavController, pickHop: String? = null) {
 
     val hostCountryOf = servers.associate { it.id to it.hostCountry }
     var addMenu by remember { mutableStateOf(false) }
+    /** Hosts whose servers are shown; all are collapsed at first. */
+    val expanded = remember { mutableStateMapOf<String, Boolean>() }
 
     val fabsShown = rememberFabVisibility()
     Box(Modifier.fillMaxSize().nestedScroll(fabsShown.connection)) {
@@ -222,7 +228,7 @@ fun SelectScreen(nav: NavController, pickHop: String? = null) {
         } else if (chains.isNotEmpty()) {
             val shownChains = if (sort == "ping") chains.sortedBy { pingKey(it.last) } else chains
             item(key = "chains") {
-                Island(Modifier.animateItem(), title = stringResource(R.string.selector_chains), trailing = {
+                Island(Modifier.animateItem(), compact = true, title = stringResource(R.string.selector_chains), trailing = {
                     Text("${chains.size}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }) {
                     shownChains.forEachIndexed { i, c ->
@@ -252,7 +258,7 @@ fun SelectScreen(nav: NavController, pickHop: String? = null) {
 
         if (groups.isNotEmpty()) {
             item(key = "groups") {
-                Island(Modifier.animateItem(), title = stringResource(R.string.selector_groups), trailing = {
+                Island(Modifier.animateItem(), compact = true, title = stringResource(R.string.selector_groups), trailing = {
                     Text("${groups.size}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }) {
                     groups.forEachIndexed { i, g ->
@@ -302,12 +308,27 @@ fun SelectScreen(nav: NavController, pickHop: String? = null) {
         items(groups, key = { "host:" + it.key }) { (host, group) ->
             val rows = if (sort == "ping") group.sortedBy { pingKey(it.last) } else group
             val country = group.first().hostCountry
-            Island(Modifier.animateItem()) {
-                Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            val open = expanded[host] == true
+            val hasActive = !picking && group.any { it.active }
+            Island(Modifier.animateItem(), compact = true) {
+                // The host header: tap to show or hide its servers (all hidden at first). A check marks the host of
+                // the server in use while it is hidden.
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).clickable { expanded[host] = !open }
+                        .padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Box(
-                        Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                        Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(
+                            if (hasActive) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        ),
                         contentAlignment = Alignment.Center,
-                    ) { Icon(DnsIcon, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    ) {
+                        Icon(
+                            if (hasActive) Icons.Default.Check else DnsIcon, null, Modifier.size(18.dp),
+                            tint = if (hasActive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                         Text(host, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
@@ -316,29 +337,39 @@ fun SelectScreen(nav: NavController, pickHop: String? = null) {
                         )
                     }
                     CountryPing(country.takeIf { it.isNotBlank() }, null, text = countryName(country))
+                    val turn by animateFloatAsState(if (open) 90f else 0f, label = "chevron")
+                    Icon(
+                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        stringResource(if (open) R.string.collapse else R.string.expand),
+                        Modifier.padding(start = 4.dp).size(24.dp).rotate(turn),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
-                rows.forEachIndexed { i, sv ->
-                    androidx.compose.runtime.key(sv.id) {
-                        val selected = !picking && sv.active
-                        SwipeRow(groupShape(i, rows.size), onTest = { testServer(sv) }, onDelete = { deleteServer = sv }) {
-                            ListRow(
-                                i, rows.size, selected = selected, title = sv.name,
-                                onClick = {
-                                    if (picking) {
-                                        pick("server:${sv.id}")
-                                    } else {
-                                        scope.act(ctx, snackbar) { Core.setActiveServer(sv.id) }
-                                        onDone()
-                                    }
-                                },
-                                menu = listOf(
-                                    MenuAction(labelEdit) { nav.navigate(Routes.server(sv.id)) },
-                                    MenuAction(labelShare) { shareServer = sv },
-                                    MenuAction(labelDelete) { deleteServer = sv },
-                                ),
-                                details = { ServerTags(sv.protocol, sv.security, sv.network, sv.port, it, onPrimary = selected) },
-                                pill = { PingPill(sv.last, running["s:${sv.id}"] == true, onPrimary = selected) { testServer(sv) } },
-                            )
+                if (open) {
+                    Spacer(Modifier.height(4.dp))
+                    rows.forEachIndexed { i, sv ->
+                        androidx.compose.runtime.key(sv.id) {
+                            val selected = !picking && sv.active
+                            SwipeRow(groupShape(i, rows.size), onTest = { testServer(sv) }, onDelete = { deleteServer = sv }) {
+                                ListRow(
+                                    i, rows.size, selected = selected, title = sv.name,
+                                    onClick = {
+                                        if (picking) {
+                                            pick("server:${sv.id}")
+                                        } else {
+                                            scope.act(ctx, snackbar) { Core.setActiveServer(sv.id) }
+                                            onDone()
+                                        }
+                                    },
+                                    menu = listOf(
+                                        MenuAction(labelEdit) { nav.navigate(Routes.server(sv.id)) },
+                                        MenuAction(labelShare) { shareServer = sv },
+                                        MenuAction(labelDelete) { deleteServer = sv },
+                                    ),
+                                    details = { ServerTags(sv.protocol, sv.security, sv.network, sv.port, it, onPrimary = selected) },
+                                    pill = { PingPill(sv.last, running["s:${sv.id}"] == true, onPrimary = selected) { testServer(sv) } },
+                                )
+                            }
                         }
                     }
                 }
@@ -447,14 +478,14 @@ private fun ListRow(
     pill: @Composable () -> Unit,
     warning: String? = null,
 ) {
-    GroupRow(index, count, selected = selected, onClick = onClick, modifier = Modifier.padding(0.dp)) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    GroupRow(index, count, selected = selected, onClick = onClick, compact = true) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (selected) {
                     Icon(Icons.Default.Check, null, Modifier.padding(end = 6.dp).size(18.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
                 }
                 Text(
-                    title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
                 RowMenu(menu)
@@ -499,7 +530,7 @@ private fun ChainPath(c: ChainInfo, hostCountryOf: Map<String, String>, onPrimar
 private fun RowMenu(menu: List<MenuAction>) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.MoreVert, stringResource(R.string.more_actions)) }
+        IconButton(onClick = { open = true }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.MoreVert, stringResource(R.string.more_actions)) }
         DropdownMenu(open, onDismissRequest = { open = false }) {
             menu.forEach { a -> DropdownMenuItem(text = { Text(a.label) }, onClick = { open = false; a.onClick() }) }
         }

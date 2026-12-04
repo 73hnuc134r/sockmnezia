@@ -15,7 +15,7 @@
   import ShareDialog from "../components/ShareDialog.svelte";
   import Modal from "../components/Modal.svelte";
 
-  // Servers & chains: a Chains island, then one island per host with its servers (like the Android list); the
+  // Servers & chains: one sheet of one-line rows (chains, groups, then servers under a band per host); the
   // selected row's editor on the right. Click selects, double-click connects through it.
   let selKind = $state<"server" | "chain" | "group">("server");
   let selected = $state<string | null>(null); // id, or "" for a new item
@@ -27,6 +27,8 @@
   let pasteOpen = $state(false);
   let sharingAll = $state(false);
   let pasteText = $state("");
+  /** Hosts whose servers are shown; all start collapsed (a filter opens them all). */
+  let expanded = $state<Record<string, boolean>>({});
 
   const st = $derived(store.status);
   const q = $derived(filter.trim().toLowerCase());
@@ -146,94 +148,89 @@
 
   <div class="split">
     <div class="lists">
-      <section class="island">
-        <div class="row nowrap"><span class="cap grow">{t("d_chains_title")}</span><span class="dim small">{chains.length}</span></div>
+      <div class="sheet">
+        <div class="sh"><span class="grow">{t("d_chains_title")}</span><span class="n">{chains.length}</span></div>
         {#if !store.chains.length}
           <div class="hint">{t("chain_none")}</div>
         {:else}
-          <div class="rows">
-            {#each chains as c (c.id)}
-              {@const on = c.active && !st?.server_id}
-              <button class="li" class:active={on} class:sel={selKind === "chain" && selected === c.id}
-                onclick={() => pick("chain", c.id)} ondblclick={() => !c.error && connectChain(c.id)}>
-                <span class="grow txt">
-                  <span class="row nowrap">{#if on}<Icon name="check" size={16} />{/if}<span class="ellipsis nm">{c.name}</span></span>
-                  <span class="sub">
-                    {#each c.hops ?? [] as h, i}
-                      {#if i > 0}<span class="dim">→</span>{/if}
-                      {#if h.missing}<span class="warnc">{t("hop_missing")}</span>
-                      {:else if hopCC(h)}<span class="cc">{hopCC(h).toUpperCase()}</span>
-                      {:else}<span class="ccdot" title={h.name}></span>{/if}
-                    {/each}
-                    {#if onlyAmnezia(c)}<span class="dim pr">{countryName(c.hops?.[0]?.country ?? "") || "Amnezia"}</span>
-                    {:else if protos(c)}<span class="dim pr">{protos(c)}</span>{/if}
-                    {#if c.error}<span class="warnc">· {t("chain_cannot_run")}</span>{/if}
-                  </span>
-                </span>
-                <Ping cc={exitCC(c.last)} ms={c.last?.ms ?? 0} error={c.last?.error ?? ""} testing={!!store.testing[`c:${c.id}`]} title={c.last?.ip ?? ""} ontest={c.error ? undefined : () => store.test(c.id, "")} />
-              </button>
-            {/each}
+          {#each chains as c (c.id)}
+            {@const on = c.active && !st?.server_id}
+            <button class="tr" class:active={on} class:sel={selKind === "chain" && selected === c.id}
+              onclick={() => pick("chain", c.id)} ondblclick={() => !c.error && connectChain(c.id)}>
+              <span class="nm">{#if on}<Icon name="check" size={16} />{/if}<span class="ellipsis">{c.name}</span></span>
+              <span class="pl sub">
+                {#each c.hops ?? [] as h, i}
+                  {#if i > 0}<span class="dim">→</span>{/if}
+                  {#if h.missing}<span class="warnc">{t("hop_missing")}</span>
+                  {:else if hopCC(h)}<span class="cc">{hopCC(h).toUpperCase()}</span>
+                  {:else}<span class="ccdot" title={h.name}></span>{/if}
+                {/each}
+                {#if onlyAmnezia(c)}<span class="dim pr ellipsis">{countryName(c.hops?.[0]?.country ?? "") || "Amnezia"}</span>
+                {:else if protos(c)}<span class="dim pr ellipsis">{protos(c)}</span>{/if}
+                {#if c.error}<span class="warnc ellipsis">· {t("chain_cannot_run")}</span>{/if}
+              </span>
+              <span></span>
+              <span class="pg"><Ping cc={exitCC(c.last)} ms={c.last?.ms ?? 0} error={c.last?.error ?? ""} testing={!!store.testing[`c:${c.id}`]} title={c.last?.ip ?? ""} ontest={c.error ? undefined : () => store.test(c.id, "")} /></span>
+            </button>
+          {/each}
+        {/if}
+
+        {#if store.groups.length}
+          <div class="sh"><span class="grow">{t("selector_groups")}</span><span class="n">{store.groups.length}</span></div>
+          {#each store.groups as g (g.id)}
+            {@const on = st?.group_id === g.id}
+            <button class="tr" class:active={on} class:sel={selKind === "group" && selected === g.id}
+              onclick={() => pick("group", g.id)} ondblclick={() => connectGroup(g.id)}
+              >
+              <span class="nm">{#if on}<Icon name="check" size={16} />{/if}<span class="ellipsis">{g.name}</span></span>
+              <span class="pl sub"><Tag text={t("d_group_size", g.members?.length ?? 0)} tone="blue" /><Tag text={t(g.strategy === "any" ? "group_any" : "group_fastest")} />
+                <span class="dim ellipsis">{(g.members ?? []).map((m) => m.name).join(" · ")}</span></span>
+              <span></span>
+              <span class="pg"><Ping cc={g.last && !g.last.error ? (g.last.country ?? "") : ""} ms={g.last?.ms ?? 0} error={g.last?.error ?? ""} testing={!!store.testing[`c:group:${g.id}`]} title={g.last?.ip ?? ""} ontest={() => store.test(`group:${g.id}`, "")} /></span>
+            </button>
+          {/each}
+        {/if}
+
+        <div class="sh"><span class="grow">{t("selector_servers")}</span><span class="n">{servers.length}</span></div>
+        {#if !store.servers.length}
+          <div class="hint">{t("selector_no_servers")} {t("d_paste_hint")}</div>
+        {/if}
+        {#each groups as [host, rows] (host)}
+          {@const open = !!expanded[host] || !!q}
+          {@const hasOn = rows.some((r) => st?.server_id === r.id)}
+          <button class="hh" class:on={hasOn} aria-expanded={open} title={t(open ? "collapse" : "expand")} onclick={() => (expanded[host] = !expanded[host])}>
+            <span class="chev" class:open><Icon name="chevron" size={16} /></span>
+            {#if hasOn}<Icon name="check" size={15} />{:else}<Icon name="servers" size={15} />{/if}
+            <span class="mono ellipsis host">{host}</span>
+            <span class="n">{rows.length}</span>
+            <span class="grow"></span>
+            {#if !open}<span class="sum">{#each [...new Set(rows.map((r) => r.protocol))] as p}<Tag text={p === "shadowsocks" ? "SS" : p.toUpperCase()} />{/each}</span>{/if}
+            {#if rows[0].host_country}<span class="ccpill"><span class="cc">{rows[0].host_country.toUpperCase()}</span>{countryName(rows[0].host_country)}</span>{/if}
+          </button>
+          {#if open}
+          {#each rows as s (s.id)}
+            {@const on = st?.server_id === s.id}
+            <button class="tr" class:active={on} class:sel={selKind === "server" && selected === s.id}
+              onclick={() => pick("server", s.id)} ondblclick={() => connectServer(s.id)}>
+              <span class="nm">{#if on}<Icon name="check" size={16} />{/if}<span class="ellipsis">{s.name}</span></span>
+              <span class="pl"><ServerTags protocol={s.protocol} security={s.security} network={s.network} /></span>
+              <span class="port mono">{s.port || ""}</span>
+              <span class="pg"><Ping cc={s.last && !s.last.error ? (s.last.country ?? "") : ""} ms={s.last?.ms ?? 0} error={s.last?.error ?? ""} testing={!!store.testing[`s:${s.id}`]} title={s.last?.ip ?? ""} ontest={() => store.test("", s.id)} /></span>
+            </button>
+          {/each}
+          {/if}
+        {/each}
+
+        {#if amneziaReady}
+          <div class="hh amz">
+            <Icon name="globe" size={15} />
+            <span class="host">Amnezia Premium</span>
+            <span class="grow"></span>
+            {#if st?.country}<span class="ccpill"><span class="cc">{st.country.toUpperCase()}</span>{st.country_name || countryName(st.country)}</span>{/if}
+            <button class="btn flat sm" onclick={() => (store.page = "settings")}>{t("amnezia_settings")}</button>
           </div>
         {/if}
-      </section>
-
-      {#if !store.servers.length}
-        <section class="island"><div class="hint">{t("selector_no_servers")} {t("d_paste_hint")}</div></section>
-      {/if}
-      {#if store.groups.length}
-        <section class="island">
-          <div class="row nowrap"><span class="cap grow">{t("selector_groups")}</span><span class="dim small">{store.groups.length}</span></div>
-          <div class="rows">
-            {#each store.groups as g (g.id)}
-              {@const on = st?.group_id === g.id}
-              <button class="li" class:active={on} class:sel={selKind === "group" && selected === g.id}
-                onclick={() => pick("group", g.id)} ondblclick={() => connectGroup(g.id)}>
-                <span class="grow txt">
-                  <span class="row nowrap">{#if on}<Icon name="check" size={16} />{/if}<span class="ellipsis nm">{g.name}</span></span>
-                  <span class="sub"><Tag text={t("d_group_size", g.members?.length ?? 0)} tone="blue" /><Tag text={t(g.strategy === "any" ? "group_any" : "group_fastest")} />
-                    <span class="dim ellipsis">{(g.members ?? []).map((m) => m.name).join(" · ")}</span></span>
-                </span>
-                <Ping cc={g.last && !g.last.error ? (g.last.country ?? "") : ""} ms={g.last?.ms ?? 0} error={g.last?.error ?? ""} testing={!!store.testing[`c:group:${g.id}`]} title={g.last?.ip ?? ""} ontest={() => store.test(`group:${g.id}`, "")} />
-              </button>
-            {/each}
-          </div>
-        </section>
-      {/if}
-
-      {#each groups as [host, rows] (host)}
-        <section class="island">
-          <div class="row nowrap hosthead">
-            <span class="hicon"><Icon name="servers" size={18} /></span>
-            <span class="grow row nowrap"><span class="mono ellipsis hostname selectable">{host}</span><span class="pill">{rows.length}</span></span>
-            {#if rows[0].host_country}<span class="ccpill"><span class="cc">{rows[0].host_country.toUpperCase()}</span>{countryName(rows[0].host_country)}</span>{/if}
-          </div>
-          <div class="group">
-            {#each rows as s (s.id)}
-              {@const on = st?.server_id === s.id}
-              <button class="item li2" class:active={on} class:sel={selKind === "server" && selected === s.id}
-                onclick={() => pick("server", s.id)} ondblclick={() => connectServer(s.id)}>
-                <span class="grow txt">
-                  <span class="row nowrap">{#if on}<Icon name="check" size={16} />{/if}<span class="ellipsis nm">{s.name}</span></span>
-                  <ServerTags protocol={s.protocol} security={s.security} network={s.network} port={s.port} />
-                </span>
-                <Ping cc={s.last && !s.last.error ? (s.last.country ?? "") : ""} ms={s.last?.ms ?? 0} error={s.last?.error ?? ""} testing={!!store.testing[`s:${s.id}`]} title={s.last?.ip ?? ""} ontest={() => store.test("", s.id)} />
-              </button>
-            {/each}
-          </div>
-        </section>
-      {/each}
-
-      {#if amneziaReady}
-        <section class="island">
-          <div class="row nowrap hosthead">
-            <span class="hicon amz"><Icon name="globe" size={18} /></span>
-            <span class="grow nm">Amnezia Premium</span>
-            {#if st?.country}<span class="ccpill"><span class="cc">{st.country.toUpperCase()}</span>{st.country_name || countryName(st.country)}</span>{/if}
-            <button class="btn flat" onclick={() => (store.page = "settings")}>{t("amnezia_settings")}</button>
-          </div>
-        </section>
-      {/if}
-
+      </div>
     </div>
 
     <aside class="panel island">
@@ -303,35 +300,50 @@
   .head { gap: 12px; }
   .filter { width: 220px; border-radius: 20px; padding: 0 16px; background: var(--s); border-color: transparent; }
   .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: 16px; min-height: 0; }
-  .lists { overflow: auto; min-width: 0; display: flex; flex-direction: column; gap: 12px; padding-right: 2px; }
-  .lists > .island { background: var(--s); padding: 14px 10px 10px; gap: 8px; }
-  .lists > .island > .row, .hosthead { padding: 0 8px; }
-  .small { font-size: 12px; }
-  .rows { display: grid; gap: 2px; }
-  .li, .li2 { border: 0; color: inherit; text-align: left; cursor: pointer; display: flex; gap: 12px; align-items: center; width: 100%; font: inherit; }
-  .li { background: transparent; border-radius: var(--r-item); padding: 10px 12px; }
-  .li:hover, .li2:hover { box-shadow: inset 0 0 0 100px var(--state); }
-  .li.active { background: var(--primary-c); color: var(--on-primary-c); }
-  .li2.active { background: var(--primary-c); color: var(--on-primary-c); }
+  .lists { overflow: auto; min-width: 0; padding-right: 2px; }
+  /* One sheet, one-line rows in columns (name, pills, port, ping); sections and hosts are header bands. */
+  .sheet { background: var(--s-lowest); border-radius: 20px; padding: 4px 0 8px; font-size: 13.5px; }
+  .sh { display: flex; align-items: baseline; gap: 8px; padding: 14px 16px 6px; font: 600 15px/20px var(--ui); color: var(--primary); }
+  .sh:not(:first-child) { margin-top: 6px; border-top: 1px solid var(--line); }
+  .n { font: 500 11px/16px var(--ui); background: var(--s-high); color: var(--muted); border-radius: 6px; padding: 0 6px; }
+  .hh { border: 0; font: inherit; cursor: pointer; width: calc(100% - 16px); text-align: left;
+    position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; margin: 6px 8px 2px; padding: 0 8px 0 10px;
+    height: 32px; border-radius: 10px; background: var(--s-high); color: var(--muted); }
+  .hh:hover { box-shadow: inset 0 0 0 100px var(--state); }
+  .hh.on { background: var(--primary-c); color: var(--on-primary-c); }
+  .hh.on .host { color: inherit; }
+  .chev { display: inline-grid; transition: transform .15s; }
+  .chev.open { transform: rotate(90deg); }
+  .sum { display: inline-flex; gap: 3px; }
+  .hh .host { color: var(--ink); font-weight: 600; font-size: 13px; }
+  .hh.amz { background: var(--tertiary-c); color: var(--on-tertiary-c); }
+  .hh.amz .host { color: inherit; font-family: var(--ui); }
+  .hh .btn.sm { height: 26px; padding: 0 10px; font-size: 12.5px; }
+  .tr { border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; font: inherit; width: calc(100% - 12px); margin: 0 6px;
+    display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 44px 92px; gap: 10px; align-items: center;
+    height: 36px; padding: 0 10px; border-radius: 10px; }
+  .tr:hover { box-shadow: inset 0 0 0 100px var(--state); }
+  .tr.active { background: var(--primary-c); color: var(--on-primary-c); }
+  .tr .nm { display: flex; gap: 6px; align-items: center; min-width: 0; font-weight: 500; }
+  .tr .nm :global(svg) { flex: none; }
+  .pl { display: flex; gap: 4px; align-items: center; min-width: 0; overflow: hidden; white-space: nowrap; }
+  .pl :global(.tags) { flex-wrap: nowrap; }
+  .port { text-align: right; color: var(--muted); font-size: 12px; }
+  .pg { display: flex; justify-content: flex-end; }
   .sel { outline: 2px solid var(--primary); outline-offset: -2px; }
   /* An unknown country: a grey dot where the code would be. */
-  .ccdot { display: inline-grid; place-items: center; width: 22px; height: 16px; border-radius: 4px; background: var(--s-highest); }
+  .ccdot { display: inline-grid; place-items: center; width: 22px; height: 16px; border-radius: 4px; background: var(--s-highest); flex: none; }
   .ccdot::after { content: ""; width: 4px; height: 4px; border-radius: 2px; background: var(--outline); }
   /* Pills on the selected (primary container) row: a light tint of its text colour, readable in both themes. */
-  .li.active :global(.pill), .li.active :global(.ping), .li2.active :global(.pill), .li2.active :global(.ping) { background: color-mix(in srgb, var(--on-primary-c) 14%, transparent); color: var(--on-primary-c); }
-  .txt { display: grid; gap: 4px; min-width: 0; }
-  .nm { font-size: 15px; font-weight: 500; }
-  .sub { display: flex; gap: 4px; align-items: center; font-size: 12px; flex-wrap: wrap; min-width: 0; }
+  .tr.active :global(.pill), .tr.active :global(.ping) { background: color-mix(in srgb, var(--on-primary-c) 14%, transparent); color: var(--on-primary-c); }
+  .tr.active .port { color: inherit; opacity: .8; }
+  .sub { font-size: 12px; }
   .pr { margin-left: 4px; }
-  .hicon { width: 32px; height: 32px; flex: none; border-radius: 10px; background: var(--s-high); color: var(--muted); display: grid; place-items: center; }
-  .hicon.amz { background: var(--tertiary-c); color: var(--on-tertiary-c); }
-  .hostname { font-size: 13.5px; font-weight: 500; }
-  .ccpill { display: inline-flex; gap: 5px; align-items: center; font: 500 12px/16px var(--ui); background: var(--s-high); color: var(--muted); border-radius: 8px; padding: 3px 8px 3px 4px; white-space: nowrap; }
+  .ccpill { display: inline-flex; gap: 5px; align-items: center; font: 500 12px/16px var(--ui); background: var(--s-lowest); color: var(--muted); border-radius: 8px; padding: 2px 8px 2px 4px; white-space: nowrap; }
+  .sheet > .hint { padding: 2px 16px 8px; }
   /* One column that never grows past the panel: a long name is cut, the buttons stay in view. */
   .panel { overflow: auto; overflow-x: hidden; min-height: 0; align-content: start; grid-template-columns: minmax(0, 1fr); }
   /* Test all: the icon turns while tests run (one row testing no longer blocks it). */
   .btn.spin :global(svg) { animation: spin 1s linear infinite; }
-  /* The empty-list hint lines up with the island title. */
-  .lists > .island > .hint { padding: 0 8px 4px; }
   @keyframes spin { to { transform: rotate(360deg); } }
 </style>

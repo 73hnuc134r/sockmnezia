@@ -34,7 +34,6 @@
     if (text.trim()) store.importText = text;
   }
 
-  const st = $derived(store.status);
 
   // Backup for the CSS rule above: the webview's own menu (Inspect, Print, Reload) is never shown, except in
   // text fields and on selected text, where it offers cut/copy/paste.
@@ -52,7 +51,7 @@
     {#each nav as n}
       {#if n.id === "settings"}<span class="grow"></span>{/if}
       <button class="nav" class:on={store.page === n.id} onclick={() => (store.page = n.id)}>
-        <span class="ind"><Icon name={n.icon} size={22} />{#if n.id === "connect" && st?.running}<span class="led"></span>{/if}</span>
+        <span class="ind"><Icon name={n.icon} size={22} /></span>
         <span class="lbl">{t(n.label)}</span>
       </button>
     {/each}
@@ -84,7 +83,6 @@
   .nav.on .ind { background: var(--secondary-c); color: var(--on-secondary-c); }
   .lbl { font: 500 12px/16px var(--ui); text-align: center; max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .nav.on .lbl { font-weight: 600; }
-  .led { position: absolute; top: 4px; right: 14px; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 2px var(--s); }
   .grow { flex: 1; }
   /* The page area: the page scrolls, the action bar under it stays (every page, the full width). */
   .area { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 12px; padding: 12px 12px 12px 0; min-width: 0; min-height: 0; height: 100vh; }

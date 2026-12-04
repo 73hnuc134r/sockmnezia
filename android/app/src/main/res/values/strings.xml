@@ -31,6 +31,8 @@
     <string name="title_group">Group</string>
     <string name="group_new">New group</string>
     <string name="selector_groups">Groups</string>
+    <string name="expand">Show servers</string>
+    <string name="collapse">Hide servers</string>
     <string name="group_name_hint">e.g. My servers</string>
     <string name="group_strategy">Use</string>
     <string name="group_fastest">Fastest</string>
