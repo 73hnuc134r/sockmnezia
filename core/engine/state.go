@@ -50,6 +50,7 @@ const (
 type ChainHop struct {
 	Kind   string `json:"kind"`
 	Server string `json:"server,omitempty"` // OwnServer.ID when Kind is HopServer
+	Group  string `json:"group,omitempty"`  // Group.ID when Kind is HopGroup (D46)
 }
 
 // Chain is a saved, named chain of hops (phone first, exit last).
@@ -109,6 +110,10 @@ type State struct {
 	// ActiveServer selects a single own server instead of a chain (no one-hop chain needs to be saved).
 	// At most one of ActiveChain and ActiveServer is set.
 	ActiveServer string `json:"active_server,omitempty"`
+	// Groups are saved server groups (D46); ActiveGroup selects one on its own. At most one of ActiveChain,
+	// ActiveServer and ActiveGroup is set.
+	Groups      []Group `json:"groups,omitempty"`
+	ActiveGroup string  `json:"active_group,omitempty"`
 	// Tests are the last Test results per saved chain ("c:<id>") and server ("s:<id>"), shown in the lists.
 	Tests   map[string]TestResult `json:"tests,omitempty"`
 	Inbound xrayconf.Inbound      `json:"inbound"`

@@ -22,6 +22,10 @@ type HopInfo struct {
 	Security string `json:"security,omitempty"`
 	Port     int    `json:"port,omitempty"`
 	Missing  bool   `json:"missing,omitempty"` // the server was deleted (cannot happen through the API)
+	Group    string `json:"group,omitempty"`   // group ID (Kind HopGroup)
+	// A group's strategy and members (Kind HopGroup, D46).
+	Strategy string    `json:"strategy,omitempty"`
+	Members  []HopInfo `json:"members,omitempty"`
 }
 
 // chainNameLocked is the name to show: the hop names, current, for an auto-named chain.
@@ -107,6 +111,12 @@ func (e *Engine) chainLocked(id string) *Chain {
 // activeChainLocked returns what the proxy runs: the active saved chain, or a one-hop chain (no ID) for the
 // active single server; nil when nothing is selected.
 func (e *Engine) activeChainLocked() *Chain {
+	if id := e.st.ActiveGroup; id != "" {
+		if g := e.groupLocked(id); g != nil {
+			return &Chain{Name: g.Name, Hops: []ChainHop{{Kind: HopGroup, Group: id}}}
+		}
+		return nil
+	}
 	if id := e.st.ActiveServer; id != "" {
 		if s := e.serverLocked(id); s != nil {
 			return &Chain{Name: s.Name, Hops: []ChainHop{{Kind: HopServer, Server: id}}}
@@ -118,7 +128,7 @@ func (e *Engine) activeChainLocked() *Chain {
 
 // selectFallbackLocked selects the first saved chain (or nothing) after the selection was deleted.
 func (e *Engine) selectFallbackLocked() {
-	e.st.ActiveChain, e.st.ActiveServer = "", ""
+	e.st.ActiveChain, e.st.ActiveServer, e.st.ActiveGroup = "", "", ""
 	if len(e.st.Chains) > 0 {
 		e.st.ActiveChain = e.st.Chains[0].ID
 	}
@@ -144,7 +154,7 @@ func (e *Engine) SetActiveServer(id string) error {
 	if e.st.ActiveServer == id {
 		return nil
 	}
-	e.st.ActiveChain, e.st.ActiveServer = "", id
+	e.st.ActiveChain, e.st.ActiveServer, e.st.ActiveGroup = "", id, ""
 	if err := e.persist(); err != nil {
 		return err
 	}
@@ -186,6 +196,20 @@ func (e *Engine) hopsLocked(c *Chain, amz json.RawMessage) ([]xrayconf.Hop, erro
 				return nil, &Error{Code: CodeNoOwnServer, Field: fmt.Sprintf("hop%d", i+1), Detail: "unknown server"}
 			}
 			hops = append(hops, xrayconf.OwnHop(s.Server.Outbound))
+		case HopGroup:
+			g := e.groupLocked(h.Group)
+			if g == nil {
+				return nil, &Error{Code: CodeNoOwnServer, Field: fmt.Sprintf("hop%d", i+1), Detail: "unknown group"}
+			}
+			var members []links.Outbound
+			for _, m := range g.Members {
+				s := e.serverLocked(m)
+				if s == nil || s.Server == nil {
+					return nil, &Error{Code: CodeNoOwnServer, Field: fmt.Sprintf("hop%d", i+1), Detail: "unknown server in the group"}
+				}
+				members = append(members, s.Server.Outbound)
+			}
+			hops = append(hops, xrayconf.GroupHop(members, xrayStrategy(g.Strategy)))
 		default:
 			return nil, &Error{Code: CodeInvalidSettings, Field: fmt.Sprintf("hop%d", i+1), Detail: "unknown hop kind"}
 		}
@@ -199,6 +223,9 @@ func checkShape(c *Chain) error {
 	for _, h := range c.Hops {
 		if h.Kind == HopAmnezia {
 			hops = append(hops, xrayconf.AmneziaHop(stubAmnezia))
+		} else if h.Kind == HopGroup {
+			stub := links.Outbound{"protocol": "socks", "settings": map[string]any{"address": "hop.invalid", "port": 1}}
+			hops = append(hops, xrayconf.GroupHop([]links.Outbound{stub, stub}, ""))
 		} else {
 			hops = append(hops, xrayconf.OwnHop(links.Outbound{"protocol": "socks", "settings": map[string]any{"address": "hop.invalid", "port": 1}}))
 		}
@@ -231,7 +258,7 @@ func (e *Engine) validateLocked(c *Chain) *Error {
 }
 
 func (e *Engine) hopInfoLocked(h ChainHop) HopInfo {
-	v := HopInfo{Kind: h.Kind, Server: h.Server}
+	v := HopInfo{Kind: h.Kind, Server: h.Server, Group: h.Group}
 	switch h.Kind {
 	case HopAmnezia:
 		v.Name = "Amnezia"
@@ -240,6 +267,16 @@ func (e *Engine) hopInfoLocked(h ChainHop) HopInfo {
 			if l.CountryName != "" {
 				v.Name = l.CountryName
 			}
+		}
+	case HopGroup:
+		g := e.groupLocked(h.Group)
+		if g == nil {
+			v.Missing = true
+			break
+		}
+		v.Name, v.Strategy = g.Name, g.Strategy
+		for _, m := range g.Members {
+			v.Members = append(v.Members, e.hopInfoLocked(ChainHop{Kind: HopServer, Server: m}))
 		}
 	case HopServer:
 		s := e.serverLocked(h.Server)
@@ -256,7 +293,7 @@ func (e *Engine) hopInfoLocked(h ChainHop) HopInfo {
 }
 
 func (e *Engine) chainInfoLocked(c *Chain) ChainInfo {
-	ci := ChainInfo{ID: c.ID, Name: e.chainNameLocked(c), AutoName: c.AutoName, Active: e.st.ActiveServer == "" && c.ID == e.st.ActiveChain, Error: e.validateLocked(c)}
+	ci := ChainInfo{ID: c.ID, Name: e.chainNameLocked(c), AutoName: c.AutoName, Active: e.st.ActiveServer == "" && e.st.ActiveGroup == "" && c.ID == e.st.ActiveChain, Error: e.validateLocked(c)}
 	if r, ok := e.st.Tests[testKey(c.ID, "")]; ok {
 		ci.Last = &r
 	}
@@ -289,6 +326,10 @@ func (e *Engine) defaultChainNameLocked(c *Chain) string {
 	for _, h := range c.Hops {
 		if h.Kind == HopAmnezia {
 			names = append(names, "Amnezia")
+		} else if h.Kind == HopGroup {
+			if g := e.groupLocked(h.Group); g != nil {
+				names = append(names, g.Name)
+			}
 		} else if s := e.serverLocked(h.Server); s != nil {
 			names = append(names, s.Name)
 		}
@@ -323,7 +364,7 @@ func (e *Engine) SaveChain(c Chain) (string, error) {
 	if err := e.persist(); err != nil {
 		return "", newErr(CodeInternal, err)
 	}
-	if c.ID == e.st.ActiveChain && e.st.ActiveServer == "" {
+	if c.ID == e.st.ActiveChain && e.st.ActiveServer == "" && e.st.ActiveGroup == "" {
 		return c.ID, e.restartIfRunningLocked()
 	}
 	return c.ID, nil
@@ -359,10 +400,10 @@ func (e *Engine) SetActiveChain(id string) error {
 	if e.chainLocked(id) == nil {
 		return newErr(CodeNoChain, errors.New("unknown chain"))
 	}
-	if e.st.ActiveChain == id && e.st.ActiveServer == "" {
+	if e.st.ActiveChain == id && e.st.ActiveServer == "" && e.st.ActiveGroup == "" {
 		return nil
 	}
-	e.st.ActiveChain, e.st.ActiveServer = id, ""
+	e.st.ActiveChain, e.st.ActiveServer, e.st.ActiveGroup = id, "", ""
 	if err := e.persist(); err != nil {
 		return err
 	}

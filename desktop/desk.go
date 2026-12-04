@@ -142,13 +142,15 @@ func (d *desk) stop() {
 	d.changed()
 }
 
-// selectKey switches to a chain ("c:<id>") or single server ("s:<id>") from the tray.
+// selectKey switches to a chain ("c:<id>"), single server ("s:<id>") or group ("g:<id>") from the tray.
 func (d *desk) selectKey(key string) {
 	var err error
 	if id, ok := strings.CutPrefix(key, "c:"); ok {
 		err = d.core.SetActiveChain(id)
 	} else if id, ok := strings.CutPrefix(key, "s:"); ok {
 		err = d.core.SetActiveServer(id)
+	} else if id, ok := strings.CutPrefix(key, "g:"); ok {
+		err = d.core.SetActiveGroup(id)
 	}
 	if err != nil {
 		d.notify(engine.Classify(err))

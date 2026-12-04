@@ -63,6 +63,13 @@ export function DeleteChain(id: string): $CancellablePromise<void> {
     return $Call.ByID(99986035, id);
 }
 
+/**
+ * DeleteGroup deletes a group (refused while a chain uses it).
+ */
+export function DeleteGroup(id: string): $CancellablePromise<void> {
+    return $Call.ByID(1337565273, id);
+}
+
 export function EndpointToLink(ep: links$0.Endpoint): $CancellablePromise<string> {
     return $Call.ByID(3816157717, ep);
 }
@@ -92,6 +99,13 @@ export function GeoStatus(): $CancellablePromise<$models.GeoStatus> {
 
 export function GeoTags(kind: string): $CancellablePromise<string[] | null> {
     return $Call.ByID(2702309143, kind);
+}
+
+/**
+ * Groups lists the saved server groups (D46).
+ */
+export function Groups(): $CancellablePromise<engine$0.GroupInfo[] | null> {
+    return $Call.ByID(199407009);
 }
 
 /**
@@ -164,6 +178,13 @@ export function SaveChain(ch: engine$0.Chain): $CancellablePromise<string> {
     return $Call.ByID(1745195405, ch);
 }
 
+/**
+ * SaveGroup adds (no ID) or replaces a group; returns its ID.
+ */
+export function SaveGroup(g: engine$0.Group): $CancellablePromise<string> {
+    return $Call.ByID(955680759, g);
+}
+
 export function ServerEdit(id: string): $CancellablePromise<$models.ServerEdit> {
     return $Call.ByID(3107351338, id);
 }
@@ -181,6 +202,13 @@ export function Sessions(limit: number): $CancellablePromise<engine$0.Session[] 
 
 export function SetActiveChain(id: string): $CancellablePromise<void> {
     return $Call.ByID(3082880218, id);
+}
+
+/**
+ * SetActiveGroup selects a group on its own.
+ */
+export function SetActiveGroup(id: string): $CancellablePromise<void> {
+    return $Call.ByID(3728521728, id);
 }
 
 export function SetActiveServer(id: string): $CancellablePromise<void> {
@@ -220,6 +248,13 @@ export function ShareAll(): $CancellablePromise<string> {
 
 export function ShareChain(id: string, format: string): $CancellablePromise<string> {
     return $Call.ByID(2022408957, id, format);
+}
+
+/**
+ * ShareGroup returns a group as text: a header, then its servers' links (contains credentials).
+ */
+export function ShareGroup(id: string): $CancellablePromise<string> {
+    return $Call.ByID(362408455, id);
 }
 
 export function ShareServer(id: string): $CancellablePromise<string> {

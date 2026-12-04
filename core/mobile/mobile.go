@@ -314,6 +314,33 @@ func (c *Core) SetActiveServer(id string) error { return wrap(c.e.SetActiveServe
 // SetActiveChain selects the chain the proxy runs.
 func (c *Core) SetActiveChain(id string) error { return wrap(c.e.SetActiveChain(id)) }
 
+// --- server groups (D46) --------------------------------------------------------------------------------
+
+// GroupsJSON lists the saved groups ([]engine.GroupInfo).
+func (c *Core) GroupsJSON() string { return toJSON(c.e.Groups()) }
+
+// SaveGroupJSON adds (no "id") or replaces an engine.Group; returns its ID.
+func (c *Core) SaveGroupJSON(s string) (string, error) {
+	var g engine.Group
+	if err := json.Unmarshal([]byte(s), &g); err != nil {
+		return "", wrap(&engine.Error{Code: engine.CodeInvalidSettings, Detail: err.Error()})
+	}
+	id, err := c.e.SaveGroup(g)
+	return id, wrap(err)
+}
+
+// DeleteGroup deletes a group (refused while a chain uses it).
+func (c *Core) DeleteGroup(id string) error { return wrap(c.e.DeleteGroup(id)) }
+
+// SetActiveGroup selects a group on its own.
+func (c *Core) SetActiveGroup(id string) error { return wrap(c.e.SetActiveGroup(id)) }
+
+// ShareGroup returns a group as text: a header, then its servers' links (contains credentials).
+func (c *Core) ShareGroup(id string) (string, error) {
+	t, err := c.e.ShareGroup(id)
+	return t, wrap(err)
+}
+
 // --- routing and geo ------------------------------------------------------------------------------------
 
 // PresetsJSON lists preset IDs with their rules.

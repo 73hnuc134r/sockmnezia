@@ -275,7 +275,7 @@ func (e *Engine) AddOwnServer(link, name string) (string, error) {
 	id := gateway.NewUUID()
 	e.st.Own = append(e.st.Own, OwnServer{ID: id, Name: s.Name, Link: strings.TrimSpace(link), Server: s})
 	if len(e.st.Own) == 1 && e.st.Amnezia.Key == "" && e.inst == nil {
-		e.st.ActiveChain, e.st.ActiveServer = "", id
+		e.st.ActiveChain, e.st.ActiveServer, e.st.ActiveGroup = "", id, ""
 	}
 	return id, e.persist()
 }
@@ -286,7 +286,8 @@ func (e *Engine) AddOwnServer(link, name string) (string, error) {
 func (e *Engine) RemoveOwnServer(id string) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if used := e.chainsUsingLocked(id); len(used) > 0 {
+	// Refused while a chain or a group uses it (D46): the user takes it out of those first.
+	if used := append(e.chainsUsingLocked(id), e.groupsUsingLocked(id)...); len(used) > 0 {
 		return &Error{Code: CodeServerInUse, Detail: strings.Join(used, ", ")}
 	}
 	out := e.st.Own[:0]
@@ -468,7 +469,8 @@ func (e *Engine) buildLocked() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	spec := xrayconf.Spec{Hops: hops, Inbound: e.st.Inbound, Routing: e.st.Routing, LogLevel: e.st.Options.LogLevel, VPN: e.vpnSpecLocked()}
+	spec := xrayconf.Spec{Hops: hops, Inbound: e.st.Inbound, Routing: e.st.Routing, LogLevel: e.st.Options.LogLevel, VPN: e.vpnSpecLocked(),
+		Probe: e.probeLocked()}
 	if e.st.Options.SystemProxy != "" {
 		spec.SystemProxyPort = e.st.Options.SystemProxyPort
 	}
@@ -624,6 +626,7 @@ type Status struct {
 	OwnServer      string    `json:"own_server,omitempty"` // name of the exit hop when it is an own server
 	ChainID        string    `json:"chain_id,omitempty"`   // the active saved chain
 	ServerID       string    `json:"server_id,omitempty"`  // the active single server (instead of a chain)
+	GroupID        string    `json:"group_id,omitempty"`   // the active group on its own (D46)
 	ChainName      string    `json:"chain_name,omitempty"`
 	Hops           []HopInfo `json:"hops,omitempty"`            // hops of the active chain, phone first
 	AmneziaHop     int       `json:"amnezia_hop,omitempty"`     // 1-based position of Amnezia in the chain, 0 = none
@@ -659,7 +662,7 @@ func (e *Engine) Status() Status {
 	}
 	c := e.activeChainLocked()
 	if c != nil {
-		s.ChainID, s.ServerID, s.ChainName, s.AmneziaHop = c.ID, e.st.ActiveServer, e.chainNameLocked(c), amneziaIndex(c)+1
+		s.ChainID, s.ServerID, s.GroupID, s.ChainName, s.AmneziaHop = c.ID, e.st.ActiveServer, e.st.ActiveGroup, e.chainNameLocked(c), amneziaIndex(c)+1
 		for _, h := range c.Hops {
 			s.Hops = append(s.Hops, e.hopInfoLocked(h))
 		}
@@ -736,6 +739,13 @@ func (e *Engine) TestSaved(ctx context.Context, chainID, serverID string) (ip st
 			return "", 0, "", newErr(CodeNoOwnServer, errors.New("unknown server"))
 		}
 		c = &Chain{Hops: []ChainHop{{Kind: HopServer, Server: serverID}}}
+	case strings.HasPrefix(chainID, GroupRef):
+		id := strings.TrimPrefix(chainID, GroupRef)
+		if e.groupLocked(id) == nil {
+			e.mu.Unlock()
+			return "", 0, "", newErr(CodeNoChain, errors.New("unknown group"))
+		}
+		c = &Chain{Hops: []ChainHop{{Kind: HopGroup, Group: id}}}
 	default:
 		c = e.chainLocked(chainID)
 	}

@@ -36,6 +36,11 @@ export interface ChainHop {
      * OwnServer.ID when Kind is HopServer
      */
     "server"?: string;
+
+    /**
+     * Group.ID when Kind is HopGroup (D46)
+     */
+    "group"?: string;
 }
 
 /**
@@ -83,6 +88,45 @@ export interface FetchRequest {
 }
 
 /**
+ * Group is a saved group of own servers.
+ */
+export interface Group {
+    "id": string;
+    "name": string;
+
+    /**
+     * OwnServer IDs, 2..xrayconf.MaxGroup
+     */
+    "members": string[] | null;
+
+    /**
+     * GroupFastest (default) or GroupAnyLive
+     */
+    "strategy": string;
+}
+
+/**
+ * GroupInfo is a group as the UI shows it.
+ */
+export interface GroupInfo {
+    "id": string;
+    "name": string;
+    "strategy": string;
+    "members": HopInfo[] | null;
+
+    /**
+     * selected on its own
+     */
+    "active": boolean;
+
+    /**
+     * names of the chains using it
+     */
+    "used_in"?: string[] | null;
+    "last"?: TestResult | null;
+}
+
+/**
  * HopInfo describes one hop of a chain for the UI (no credentials).
  */
 export interface HopInfo {
@@ -110,6 +154,17 @@ export interface HopInfo {
      * the server was deleted (cannot happen through the API)
      */
     "missing"?: boolean;
+
+    /**
+     * group ID (Kind HopGroup)
+     */
+    "group"?: string;
+
+    /**
+     * A group's strategy and members (Kind HopGroup, D46).
+     */
+    "strategy"?: string;
+    "members"?: HopInfo[] | null;
 }
 
 /**
@@ -155,6 +210,16 @@ export interface ImportResult {
      * a chain has an Amnezia hop but no subscription is set up
      */
     "needs_amnezia": boolean;
+
+    /**
+     * names of the groups that will be / were added (D46)
+     */
+    "groups": string[] | null;
+
+    /**
+     * groups already saved with the same servers
+     */
+    "known_groups": string[] | null;
 }
 
 /**
@@ -383,6 +448,11 @@ export interface Status {
      * the active single server (instead of a chain)
      */
     "server_id"?: string;
+
+    /**
+     * the active group on its own (D46)
+     */
+    "group_id"?: string;
     "chain_name"?: string;
 
     /**

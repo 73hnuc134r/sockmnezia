@@ -7,6 +7,8 @@ export type {
     ChainInfo,
     Error,
     FetchRequest,
+    Group,
+    GroupInfo,
     HopInfo,
     ImportResult,
     Options,

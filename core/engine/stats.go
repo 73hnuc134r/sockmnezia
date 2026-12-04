@@ -89,6 +89,11 @@ func (e *Engine) saveStatsLocked() {
 
 // statsKeyLocked names what the proxy is running through now.
 func (e *Engine) statsKeyLocked() (key, name string) {
+	if id := e.st.ActiveGroup; id != "" {
+		if g := e.groupLocked(id); g != nil {
+			return "group:" + id, g.Name
+		}
+	}
 	if id := e.st.ActiveServer; id != "" {
 		if s := e.serverLocked(id); s != nil {
 			return "server:" + id, s.Name
@@ -185,6 +190,13 @@ func (e *Engine) Stats(days int) []StatsDay {
 				en.Kind = "chain"
 				if ch := e.chainLocked(strings.TrimPrefix(key, "chain:")); ch != nil {
 					en.Name = e.chainNameLocked(ch)
+				} else {
+					en.Deleted = true
+				}
+			case strings.HasPrefix(key, "group:"):
+				en.Kind = "group"
+				if g := e.groupLocked(strings.TrimPrefix(key, "group:")); g != nil {
+					en.Name = g.Name
 				} else {
 					en.Deleted = true
 				}

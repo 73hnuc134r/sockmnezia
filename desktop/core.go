@@ -152,6 +152,33 @@ func (c *Core) SetActiveChain(id string) error {
 	return c.touch(err)
 }
 
+// Groups lists the saved server groups (D46).
+func (c *Core) Groups() []engine.GroupInfo { return c.e.Groups() }
+
+// SaveGroup adds (no ID) or replaces a group; returns its ID.
+func (c *Core) SaveGroup(g engine.Group) (string, error) {
+	id, err := c.e.SaveGroup(g)
+	return id, c.touch(err)
+}
+
+// DeleteGroup deletes a group (refused while a chain uses it).
+func (c *Core) DeleteGroup(id string) error { return c.touch(c.e.DeleteGroup(id)) }
+
+// SetActiveGroup selects a group on its own.
+func (c *Core) SetActiveGroup(id string) error {
+	err := c.e.SetActiveGroup(id)
+	if err == nil && c.selected != nil {
+		c.selected("g:" + id)
+	}
+	return c.touch(err)
+}
+
+// ShareGroup returns a group as text: a header, then its servers' links (contains credentials).
+func (c *Core) ShareGroup(id string) (string, error) {
+	s, err := c.e.ShareGroup(id)
+	return s, wrap(err)
+}
+
 func (c *Core) SetActiveServer(id string) error {
 	err := c.e.SetActiveServer(id)
 	if err == nil && c.selected != nil {

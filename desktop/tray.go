@@ -42,16 +42,19 @@ func newTray(d *desk) *tray {
 }
 
 func (tr *tray) Refresh(st engine.Status) {
-	servers, chains := tr.d.e.ServerViews(), tr.d.e.Chains()
+	servers, chains, groups := tr.d.e.ServerViews(), tr.d.e.Chains(), tr.d.e.Groups()
 	recent := tr.d.prefs.Get().Recent
 	name := currentName(st, servers)
 	failed := !st.Running && st.LastError != nil
-	sig := fmt.Sprint(st.Running, failed, st.ChainID, st.ServerID, st.SystemProxy, st.Mode, name, len(servers), len(chains), recent, tr.d.lang)
+	sig := fmt.Sprint(st.Running, failed, st.ChainID, st.ServerID, st.GroupID, st.SystemProxy, st.Mode, name, len(servers), len(chains), recent, tr.d.lang)
 	for _, c := range chains {
 		sig += c.ID + c.Name
 	}
 	for _, s := range servers {
 		sig += s.ID + s.Name
+	}
+	for _, g := range groups {
+		sig += g.ID + g.Name
 	}
 	tr.mu.Lock()
 	defer tr.mu.Unlock()
@@ -94,6 +97,9 @@ func (tr *tray) Refresh(st engine.Status) {
 			cs = append(cs, item{"c:" + c.ID, c.Name})
 		}
 	}
+	for _, g := range groups { // groups (D46) are listed with the servers
+		ss = append(ss, item{"g:" + g.ID, g.Name})
+	}
 	for _, s := range servers {
 		ss = append(ss, item{"s:" + s.ID, s.Name})
 	}
@@ -116,6 +122,9 @@ func (tr *tray) Refresh(st engine.Status) {
 	active := "c:" + st.ChainID
 	if st.ServerID != "" {
 		active = "s:" + st.ServerID
+	}
+	if st.GroupID != "" {
+		active = "g:" + st.GroupID
 	}
 	add := func(title string, l []item) {
 		if len(l) == 0 {
