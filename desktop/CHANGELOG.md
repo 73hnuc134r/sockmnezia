@@ -4,6 +4,16 @@ Each `## <version>` section becomes the GitHub release notes for the `desktop-v<
 (`tool/changelog.sh <version> desktop`). The Android app has its own changelog (`CHANGELOG.md`). Write for people
 using the app.
 
+## 0.1.11
+
+- Windows: TUN mode works. The app checked that the TUN service is the real one in a way Windows only allows
+  administrators, so for everyone else the service "did not answer", and the mode buttons stayed disabled for up
+  to two minutes. It now asks the service manager for the service's process instead.
+- While the mode is switching, a note says Windows may ask for administrator rights (the prompt can be behind the
+  window); a switch gives up after one minute instead of two.
+- The status bar has two lines (state over the exit or a hint), with the check icon at its right end.
+- The tray icon is updated for both light and dark taskbars.
+
 ## 0.1.10
 
 - Connect: the status bar spans the chain's column, with Switch and Start/Stop at its right end, and nothing shows

@@ -144,20 +144,22 @@
       <button class="status" class:on={st?.running && probe.state === "done"} class:bad={probe.state === "failed"}
         disabled={!st?.running || probe.state === "testing"} onclick={test} title={t("d_click_to_check")}>
         <span class="led" class:lit={st?.running}></span>
+      <span class="lines">
         {#if !st?.running}
           <span class="sl">{t("d_not_running")}</span>
+          <span class="sub">{t("d_start_hint")}</span>
         {:else if probe.state === "done"}
-          <span class="sl">{t("conn_connected")} · {t("conn_ping", probe.ms)}</span>
+          <span class="sl">{t("conn_connected")} · {t("conn_ping", probe.ms)}{#if uptime} · {uptime}{/if}</span>
           <span class="sub">{#if probe.country}<span class="cc">{probe.country.toUpperCase()}</span>{countryName(probe.country)} ·{/if} <span class="selectable">{probe.ip}</span></span>
-          {#if uptime}<span class="sub">· {uptime}</span>{/if}
         {:else if probe.state === "testing"}
           <span class="sl">{t("d_running")}</span><span class="sub">{t("conn_testing")}</span>
         {:else if probe.state === "failed"}
           <span class="sl">{t("conn_failed")}</span><span class="sub">{t("d_click_to_check")}</span>
         {:else}
-          <span class="sl">{t("d_running")}</span><span class="sub">{t("d_click_to_check")}</span>
+          <span class="sl">{t("d_running")}{#if uptime} · {uptime}{/if}</span><span class="sub">{t("d_click_to_check")}</span>
         {/if}
-        {#if st?.running}<Icon name="refresh" size={18} />{/if}
+      </span>
+      {#if st?.running}<span class="refresh"><Icon name="refresh" size={18} /></span>{/if}
       </button>
       <button class="fab" onclick={() => (store.page = "servers")}><Icon name="swap" size={20} />{t("chain_switch")}</button>
       <button class="fab p" disabled={busy || (!st?.running && !!st?.chain_error)} onclick={toggle}>
@@ -169,6 +171,7 @@
 
     <section class="island">
       <span class="cap">{t("d_how_apps")}</span>
+      {#if modeBusy}<div class="hint">{t("d_mode_waiting")}</div>{/if}
       <div class="radios">
         {#each [["", "d_mode_off"], ["system", "d_mode_system"], ["tun", "d_mode_tun"]] as [v, label]}
           <label class="radio" class:on={mode === v} class:disabled={modeBusy}>
@@ -258,8 +261,11 @@
   .status:disabled { cursor: default; }
   .status.on { background: var(--primary-c); color: var(--on-primary-c); }
   .status.bad { background: var(--error-c); color: var(--on-error-c); }
-  .sl { font-weight: 500; }
-  .sub { display: inline-flex; gap: 6px; align-items: center; opacity: 0.85; overflow: hidden; text-overflow: ellipsis; }
+  /* Two lines: state (and ping, uptime) over the exit or a hint; the check icon at the right end. */
+  .lines { flex: 1; min-width: 0; display: grid; gap: 2px; text-align: left; }
+  .sl { font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+  .sub { display: flex; gap: 6px; align-items: center; opacity: 0.85; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+  .refresh { display: grid; place-items: center; flex: none; }
   .led { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--outline); flex: none; }
   .led.lit { background: var(--primary); border-color: var(--primary); }
 </style>

@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"unsafe"
 
 	"github.com/Microsoft/go-winio"
 	"golang.org/x/sys/windows"
@@ -48,29 +49,47 @@ func dialService() (net.Conn, error) {
 	return c, nil
 }
 
-// servedBySystem checks the process at the other end of the pipe runs as LocalSystem, so a program of this
-// user that took the pipe name first never gets the config.
+// servedBySystem checks the process at the other end of the pipe is our service's process (which the service
+// manager runs as LocalSystem, from the administrator-only copy), so a program of this user that took the pipe
+// name first never gets the config.
+//
+// It compares process IDs with the service manager's record. Reading the server's token instead (as before
+// 0.1.11) needs rights over a SYSTEM process that a normal user doesn't have, so the check always failed.
 func servedBySystem(c net.Conn) bool {
 	f, ok := c.(interface{ Fd() uintptr })
 	if !ok {
 		return false
 	}
 	var pid uint32
-	if windows.GetNamedPipeServerProcessId(windows.Handle(f.Fd()), &pid) != nil {
+	if windows.GetNamedPipeServerProcessId(windows.Handle(f.Fd()), &pid) != nil || pid == 0 {
 		return false
 	}
-	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
+	svcPID, ok := servicePID()
+	return ok && pid == svcPID
+}
+
+// servicePID is the process ID of the running service, from the service manager (no administrator rights needed).
+func servicePID() (uint32, bool) {
+	m, err := windows.OpenSCManager(nil, nil, windows.SC_MANAGER_CONNECT)
 	if err != nil {
-		return false
+		return 0, false
 	}
-	defer windows.CloseHandle(h)
-	var tok windows.Token
-	if windows.OpenProcessToken(h, windows.TOKEN_QUERY, &tok) != nil {
-		return false
+	defer windows.CloseServiceHandle(m)
+	name, _ := windows.UTF16PtrFromString(ServiceName)
+	s, err := windows.OpenService(m, name, windows.SERVICE_QUERY_STATUS)
+	if err != nil {
+		return 0, false
 	}
-	defer tok.Close()
-	u, err := tok.GetTokenUser()
-	return err == nil && u.User.Sid.IsWellKnown(windows.WinLocalSystemSid)
+	defer windows.CloseServiceHandle(s)
+	var st windows.SERVICE_STATUS_PROCESS
+	var need uint32
+	if err := windows.QueryServiceStatusEx(s, windows.SC_STATUS_PROCESS_INFO, (*byte)(unsafe.Pointer(&st)), uint32(unsafe.Sizeof(st)), &need); err != nil {
+		return 0, false
+	}
+	if st.CurrentState != windows.SERVICE_RUNNING || st.ProcessId == 0 {
+		return 0, false
+	}
+	return st.ProcessId, true
 }
 
 // Installed reports whether the service exists (no administrator rights needed to ask).

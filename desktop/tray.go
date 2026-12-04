@@ -36,9 +36,16 @@ type tray struct {
 
 const trayRecent = 8
 
+// setIcon sets the same icon for light and dark taskbars, so Windows never keeps showing a stale one in the
+// other slot.
+func (tr *tray) setIcon(b []byte) {
+	tr.t.SetIcon(b)
+	tr.t.SetDarkModeIcon(b)
+}
+
 func newTray(d *desk) *tray {
 	tr := &tray{d: d, t: d.app.SystemTray.New()}
-	tr.t.SetIcon(iconStopped)
+	tr.setIcon(iconStopped)
 	tr.t.SetTooltip("sockmnezia")
 	tr.t.OnClick(d.show)
 	tr.Refresh(d.e.Status())
@@ -70,19 +77,19 @@ func (tr *tray) Refresh(st engine.Status) {
 	T := tr.d.tr
 	switch {
 	case st.Running && (st.VPN || st.Mode == engine.ModeVPN):
-		tr.t.SetIcon(iconTUN)
+		tr.setIcon(iconTUN)
 		tr.t.SetTooltip("sockmnezia · " + name + " · " + T("d_mode_tun"))
 	case st.Running && st.SystemProxy != "":
-		tr.t.SetIcon(iconSysProxy)
+		tr.setIcon(iconSysProxy)
 		tr.t.SetTooltip("sockmnezia · " + name + " · " + T("d_mode_system"))
 	case st.Running:
-		tr.t.SetIcon(iconRunning)
+		tr.setIcon(iconRunning)
 		tr.t.SetTooltip("sockmnezia · " + name)
 	case failed:
-		tr.t.SetIcon(iconError)
+		tr.setIcon(iconError)
 		tr.t.SetTooltip("sockmnezia · " + T("conn_stopped"))
 	default:
-		tr.t.SetIcon(iconStopped)
+		tr.setIcon(iconStopped)
 		tr.t.SetTooltip("sockmnezia · " + T("conn_stopped"))
 	}
 

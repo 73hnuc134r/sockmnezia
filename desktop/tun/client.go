@@ -190,7 +190,7 @@ func Uninstall() error {
 }
 
 func waitFor(ok func() bool, msg string) error {
-	for deadline := time.Now().Add(120 * time.Second); time.Now().Before(deadline); time.Sleep(300 * time.Millisecond) {
+	for deadline := time.Now().Add(60 * time.Second); time.Now().Before(deadline); time.Sleep(300 * time.Millisecond) {
 		if ok() {
 			return nil
 		}
