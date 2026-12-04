@@ -1,72 +1,109 @@
 # sockmnezia
 
-An Android app that routes your traffic through **chains of proxy servers**: your **Amnezia Premium**
-subscription and/or **your own Xray-compatible servers**, in any order. Use it as a hardened **local
-SOCKS5/HTTP proxy** for apps that support one, or as a **VPN** for the whole phone or chosen apps.
-Unofficial; not affiliated with Amnezia. Use only your own subscription key.
+Route your traffic through **chains of proxy servers**: your **Amnezia Premium** subscription and/or **your own
+Xray-compatible servers**, in any order. Use it as a password-protected **local SOCKS5/HTTP proxy**, or for the
+whole device: a **VPN** on Android, the **system proxy** or **TUN** on the desktop. Unofficial; not affiliated with
+Amnezia. Use only your own subscription key.
 
-## What it does
+**Download:** [Android releases](https://github.com/73hnuc134r/sockmnezia/releases?q=v1&expanded=true) ·
+[Desktop releases (Windows, Linux)](https://github.com/73hnuc134r/sockmnezia/releases?q=desktop&expanded=true)
 
-- **Chains of hops.** Build a chain like *home server → Amnezia → VPS*: each hop is reached through the one
-  before it, and the last one is the exit websites see. Up to 5 hops; Amnezia can be anywhere in the chain or
-  not used at all. Save several chains, or pick a single server on its own.
-- **Proxy or VPN mode.**
-  - *Proxy*: apps set up for SOCKS5/HTTP use it, with a password.
-  - *VPN*: everything, or only the apps you choose, goes through the chain, including apps with no proxy
-    setting. DNS is configurable (public resolvers through the chain, DNS-over-HTTPS, or your own servers),
-    the local network can bypass the VPN, and Android's Always-on VPN works. The proxy ports keep running
-    beside it.
-- **Fail-closed.** If a hop is down, traffic stops; it never falls back to a shorter chain or a direct
-  connection.
-- **Amnezia Premium.** Takes your subscription key (`vpn://…`), talks to Amnezia's gateway like the official
-  client and runs the returned VLESS/Reality relay chain. Location picker with "find fastest".
-- **Your own servers.** vless (incl. Reality, xhttp), vmess, trojan, shadowsocks, socks and http links, or an
-  Xray outbound JSON. Add or edit them field by field or as a link/JSON.
-- **Test without switching.** Measure the exit address and ping of any chain or server while the current
-  one keeps running.
-- **Sharing.** Share a server as a standard link or QR code, or a whole chain as links (Amnezia is a
-  placeholder: whoever imports it uses their own subscription) or as Xray JSON. Import several links or a
-  shared chain at once, with a preview.
-- **Routing.** v2rayNG-style rules with geosite/geoip, presets, import/export and a "where does it go" tester;
-  geo files download with progress and can update weekly.
-- **Background health.** Checks battery optimization, background restrictions, Data Saver and more, and
-  shows a card only when a setting needs changing.
+- **Android 8+:** `arm64-v8a` fits most phones, the plain `.apk` fits all.
+- **Windows 10/11:** the `setup.exe` installer, or the portable `.zip`.
+- **Linux (x64):** `.deb`, `.rpm` or `.tar.gz`.
 
-## Hardened by default
+Both apps check GitHub for new versions and update in place. English and Russian.
 
-Password always required on the proxy ports (random, editable) · random non-standard port · loopback only
-(LAN sharing opt-in) · UDP off by default · no management API · private and loopback destinations always
-blocked · secrets encrypted with the Android Keystore and never logged. The rules live in the config builder
-(`core/xrayconf`), checked on every start, not in the UI. Details: [`docs/PLAN.md` §4](docs/PLAN.md),
-[`docs/DECISIONS.md`](docs/DECISIONS.md).
+<img src="docs/screenshots/desktop-connect.png" alt="Desktop: Connect, with the mode menu open" width="820">
 
-## Get it
+## Features
 
-[GitHub releases](https://github.com/73hnuc134r/sockmnezia/releases): `arm64-v8a` fits most phones, the
-universal APK fits all. The app checks for updates on GitHub. English and Russian.
+### Chains, groups, servers
 
-**Desktop (Windows, Linux):** the same core with a desktop UI: a servers-and-chains grid, the tray, the
-the system proxy set for you (and kept set, so nothing goes around it), and a TUN mode for all traffic. Releases are tagged `desktop-v…`
-([releases](https://github.com/73hnuc134r/sockmnezia/releases)); see [`desktop/README.md`](desktop/README.md).
+- **Chains of hops.** Build a chain like *home server → Amnezia → VPS*: each hop is reached through the one before
+  it, and the last one is the exit websites see. Up to 5 hops; Amnezia can be anywhere in the chain or not used at
+  all. Save as many chains as you like, or connect through a single server.
+- **Server groups (failover).** Put 2–8 of your servers in a group and use it like one server, alone or as a hop
+  in a chain. The app probes the members and sends traffic through the **fastest** live one (or **any** live one);
+  when one goes down, connections move to another by themselves. Importing an Xray config with a balancer creates
+  a group.
+- **Your own servers.** VLESS (Reality, XHTTP, Vision, gRPC, WS…), VMess, Trojan, Shadowsocks, SOCKS and HTTP, from
+  share links, QR codes or Xray outbound JSON, or entered field by field. Servers are listed by host, each with
+  its protocol, security, transport and port; plain-TCP Reality (often throttled) is flagged.
+- **Amnezia Premium.** Takes your subscription key (`vpn://…`), talks to Amnezia's gateway like the official client
+  and runs the relay it returns. Location picker with "find fastest". The gateway can be reached through one of
+  your servers.
 
-A command-line version with the same core (chains, servers, sharing, routing, geo files) is in
-`core/cmd/sockmnezia` for Linux, Windows, macOS and Termux.
+<img src="docs/screenshots/desktop-servers.png" alt="Desktop: servers and chains, with the chain editor" width="820">
+
+### Checking and testing
+
+- **Ping pills** on every chain, group and server: exit country and latency. Click (tap) to test, long-press for
+  the exit IP. **Test all** checks everything without disturbing the running connection, one test per server at a
+  time so no host sees a burst.
+- **Connection status** with the exit address and country; a warning when sites see the same address you connect
+  to (the exit is the entry, so apps that compare them may notice a proxy).
+
+### How apps use it
+
+- **Android:** *Proxy* for apps set up for SOCKS5/HTTP, or *VPN* for the whole phone or only the apps you choose.
+  VPN DNS is configurable (public resolvers through the chain, DNS-over-HTTPS, or your own); the local network can
+  bypass it; Android's Always-on VPN and "Block connections without VPN" work, and the app shows whether they are
+  on. The proxy ports can be closed while the VPN runs. Quick Settings tile and start on boot.
+- **Desktop:** *SOCKS5* (only apps you set up), *System proxy* (Windows / GNOME / KDE settings, restored when you
+  quit) or *TUN* (all traffic, also tools that ignore proxy settings; DNS over HTTPS through the chain). TUN runs in
+  a small system service, installed with one administrator prompt; the app itself never runs elevated. Tray icon
+  coloured by state, with start/stop and the chain switcher.
+
+### Routing, statistics, sharing
+
+- **Routing.** v2rayNG-style rules (domains, IPs, geosite/geoip, ports) to proxy, send directly or block, with
+  presets, import/export and a "where does it go?" tester. Geo files download with progress and can update weekly.
+- **Statistics.** Traffic per day for today, 7 or 30 days, per chain and server, and what went around the proxy by
+  your rules. A session log: when each run started and ended, through what, and how much it moved. Kept on the
+  device only.
+- **Sharing.** A server as a standard link or QR code; a chain or group as a block of links any app can read (Amnezia
+  stays a placeholder: whoever imports it uses their own subscription); a chain as Xray JSON; or everything at once
+  to move to another device. Imports show a preview first; Ctrl+V anywhere imports on the desktop.
+
+<img src="docs/screenshots/desktop-routing.png" alt="Desktop: routing rules and the where-does-it-go tester" width="820">
+
+## Secure by default
+
+- **Fail-closed.** If a hop is down, traffic stops. It never falls back to a shorter chain or a direct connection;
+  a group with every member down blocks too. In TUN mode nothing leaves around the chain even while it is stopped.
+- **Locked-down proxy.** A password is always required (random, editable), on a random non-standard port, on
+  loopback only (LAN sharing is opt-in). UDP is off by default; there is no management API.
+- **Private destinations blocked.** Private and loopback addresses and local names are always blocked inside the
+  proxy, so a site can't reach your network through it.
+- **Secrets stay secret.** Keys and configs are encrypted at rest (Android Keystore, Windows DPAPI, the Linux
+  keyring) and never logged.
+
+These rules live in the config builder (`core/xrayconf`) and are checked on every start, not in the UI. Details:
+[`docs/PLAN.md` §4](docs/PLAN.md), [`docs/DECISIONS.md`](docs/DECISIONS.md).
+
+## Command line
+
+The same core (chains, servers, groups, sharing, routing, geo files) as a CLI: `core/cmd/sockmnezia`, for Linux,
+Windows, macOS and Termux.
 
 ## Repository
 
 | Path | What |
 |---|---|
-| `core/` | Go core: gateway client, chain and config builder with the security policy, embedded Xray-core, share links, engine, CLI, gomobile API |
-| `android/` | Kotlin / Jetpack Compose app |
-| `desktop/` | Desktop app (Wails: Go + Svelte in the OS webview) |
+| `core/` | Go core: gateway client, config builder with the security policy, embedded Xray-core, share links, engine, CLI, gomobile API |
+| `android/` | Kotlin / Jetpack Compose app (Material 3) |
+| `desktop/` | Desktop app: Wails v3 (Go + Svelte in the OS webview), TUN service; see [`desktop/README.md`](desktop/README.md) |
+| `tool/` | Build, packaging, UI strings (`strings.py`, English and Russian), changelogs |
 | `docs/01…08` | Research: key format, gateway protocol, Xray config shape, risks |
-| `docs/09…11` | Chains and sharing; desktop app plan; Android VPN mode |
+| `docs/09…12` | Chains and sharing; desktop app; Android VPN mode; server groups |
 | `docs/PLAN.md`, `docs/DECISIONS.md` | Plan and decision log |
-| `docs/RELEASING.md` | CI and releases |
+| `docs/RELEASING.md` | CI and releases (the two apps are released separately) |
 | `reference/` | Throw-away reference implementations of the protocol (executable spec) |
 
-Build: `cd core && go test -race ./...`, then `bash tool/build-aar.sh` (needs the Android NDK) and
-`cd android && ./gradlew assembleDebug`. See [`docs/RELEASING.md`](docs/RELEASING.md).
+Build: `cd core && go test -race ./...`; Android: `bash tool/build-aar.sh` (needs the NDK), then
+`cd android && ./gradlew assembleDebug`; desktop: see [`desktop/README.md`](desktop/README.md). Changes are listed
+in [`CHANGELOG.md`](CHANGELOG.md) (Android) and [`desktop/CHANGELOG.md`](desktop/CHANGELOG.md).
 
 ## Ground rules
 
