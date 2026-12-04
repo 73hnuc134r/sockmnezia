@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"strings"
 	"sync/atomic"
+	"time"
 
 	"github.com/nuc134r/sockmnezia/core/links"
 	"github.com/nuc134r/sockmnezia/core/routing"
@@ -27,16 +28,46 @@ const (
 )
 
 // Hop is one element of an outbound chain: exactly one of Amnezia (the gateway's Xray client config, which
-// may itself be a relay chain) or Own (a saved own server) is set. Hops are listed from the phone outwards:
-// the first one is dialed directly, every later one through the hop before it, the last one is the exit.
+// may itself be a relay chain), Own (a saved own server) or Group (several own servers, D46) is set. Hops are
+// listed from the phone outwards: the first one is dialed directly, every later one through the hop before it,
+// the last one is the exit.
 type Hop struct {
 	Amnezia json.RawMessage
 	Own     links.Outbound
+	// Group: Xray probes the members and uses a live one (Strategy); see Outbounds for how paths are built.
+	Group    []links.Outbound
+	Strategy string // StrategyFastest (default) or StrategyAnyLive
 }
 
-// AmneziaHop and OwnHop build a Hop.
+// AmneziaHop, OwnHop and GroupHop build a Hop.
 func AmneziaHop(cfg json.RawMessage) Hop { return Hop{Amnezia: cfg} }
 func OwnHop(o links.Outbound) Hop        { return Hop{Own: o} }
+func GroupHop(members []links.Outbound, strategy string) Hop {
+	return Hop{Group: members, Strategy: strategy}
+}
+
+// Group strategies (Xray balancer strategy types).
+const (
+	StrategyFastest = "leastPing" // the live member with the lowest probe delay
+	StrategyAnyLive = "random"    // any live member
+)
+
+// Group limits: members per group, and outbounds per config (a group before another hop repeats that hop once
+// per member, so groups in a row multiply).
+const (
+	MaxGroup     = 8
+	MaxOutbounds = 24
+)
+
+// Probe is how Xray checks group members (burstObservatory): a request to URL through each path every
+// Interval, spread over the interval (D45: no bursts), the first round right at start.
+type Probe struct {
+	URL      string
+	Interval time.Duration
+}
+
+// DefaultProbeInterval is used when Probe.Interval is zero.
+const DefaultProbeInterval = 3 * time.Minute
 
 // MaxHops limits the chain length: every hop adds latency and a point of failure.
 const MaxHops = 5
@@ -48,17 +79,23 @@ var (
 	ErrAmneziaTwice  = errors.New("Amnezia can be used only once in a chain")
 	ErrNotChainable  = errors.New("this hop cannot be reached through another hop")
 	ErrHopIncomplete = errors.New("hop has no server")
+	ErrGroupSize     = fmt.Errorf("a group has 2 to %d servers", MaxGroup)
+	ErrTooWide       = fmt.Errorf("too many paths: groups in a row would need more than %d outbounds", MaxOutbounds)
 )
 
 // Outbound tags in the generated config.
 const (
 	TagAmneziaPrefix = "amz-"
 	TagHopPrefix     = "hop" // own servers: hop1, hop2, … by position (never a name or address)
-	TagDirect        = "direct"
-	TagBlock         = "block"
-	TagSocksIn       = "socks-in"
-	TagHTTPIn        = "http-in"
-	TagTunIn         = "tun-in" // VPN mode (D31)
+	// TagBalancer is the balancer over the chain's paths when it has a group (D46); its members are the paths'
+	// exit outbounds, tagged TagExitPrefix + two digits so no member tag is a prefix of another.
+	TagBalancer   = "exit"
+	TagExitPrefix = "exit-"
+	TagDirect     = "direct"
+	TagBlock      = "block"
+	TagSocksIn    = "socks-in"
+	TagHTTPIn     = "http-in"
+	TagTunIn      = "tun-in" // VPN mode (D31)
 	// TunName is the tun interface (Linux) / Wintun adapter (Windows) name.
 	TunName = "sockmnezia"
 	// TagSysProxyIn is the desktop system-proxy port (D30): HTTP on 127.0.0.1 without authentication, because
@@ -118,6 +155,8 @@ type Spec struct {
 	// SystemProxyPort, when set, adds the unauthenticated loopback HTTP inbound for the OS proxy settings
 	// (desktop, D30). It always listens on 127.0.0.1, whatever Inbound.Listen is.
 	SystemProxyPort int
+	// Probe checks the paths of a chain with a group (D46); unused without one.
+	Probe Probe
 }
 
 // Error is a config problem the UI can show next to the field.
@@ -324,63 +363,128 @@ func tail(byTag map[string]map[string]any, head string) map[string]any {
 
 func hopErr(i int, err error) error { return &Error{Field: fmt.Sprintf("hop%d", i+1), Err: err} }
 
-// Outbounds returns the outbound list for a chain, head (the exit hop, Xray's default outbound) first, plus
-// the head tag. Hop i+1 is dialed through hop i via sockopt.dialerProxy; nothing ever dials around a hop.
+// Outbounds returns the outbound list for a chain, the exit hop's outbounds (Xray's default outbound) first,
+// plus the head: the exit outbound's tag, or TagBalancer when a group makes several paths. Hop i+1 is dialed
+// through hop i via sockopt.dialerProxy; nothing ever dials around a hop.
 func Outbounds(hops []Hop) ([]map[string]any, string, error) {
+	outs, heads, _, err := route(hops)
+	if err != nil {
+		return nil, "", err
+	}
+	if len(heads) > 1 {
+		return outs, TagBalancer, nil
+	}
+	return outs, heads[0], nil
+}
+
+// hopTemplate is one way through a hop: its outbounds and the one later hops are dialed through.
+type hopTemplate struct {
+	outs []map[string]any
+	head string
+}
+
+// route builds every path through the chain. A group hop has one template per member; a hop after a group is
+// repeated once per path reaching it ("@<n>" tag suffix), because dialerProxy names one outbound, not a
+// balancer. With several paths their exit outbounds are renamed TagExitPrefix+NN for the balancer.
+func route(hops []Hop) (outs []map[string]any, heads []string, strategy string, err error) {
 	switch {
 	case len(hops) == 0:
-		return nil, "", &Error{Field: "chain", Err: ErrChainEmpty}
+		return nil, nil, "", &Error{Field: "chain", Err: ErrChainEmpty}
 	case len(hops) > MaxHops:
-		return nil, "", &Error{Field: "chain", Err: ErrChainTooLong}
+		return nil, nil, "", &Error{Field: "chain", Err: ErrChainTooLong}
 	}
-	var groups [][]map[string]any // per hop, its head first
-	prevHead := ""
+	var groups [][]map[string]any // per hop, its outbounds
+	prev := []string{""}
 	amzSeen := false
+	total := 0
 	for i, h := range hops {
-		var outs []map[string]any
-		var head string
+		var tpls []hopTemplate
+		set := 0
+		for _, ok := range []bool{h.Amnezia != nil, h.Own != nil, len(h.Group) > 0} {
+			if ok {
+				set++
+			}
+		}
 		switch {
-		case h.Amnezia != nil && h.Own != nil:
-			return nil, "", hopErr(i, errors.New("hop is both Amnezia and an own server"))
+		case set > 1:
+			return nil, nil, "", hopErr(i, errors.New("hop has more than one kind"))
 		case h.Amnezia != nil:
 			if amzSeen {
-				return nil, "", hopErr(i, ErrAmneziaTwice)
+				return nil, nil, "", hopErr(i, ErrAmneziaTwice)
 			}
 			amzSeen = true
-			var err error
-			if outs, head, err = amneziaOutbounds(h.Amnezia); err != nil {
+			o, head, err := amneziaOutbounds(h.Amnezia)
+			if err != nil {
 				var xe *Error
 				if errors.As(err, &xe) {
 					xe.Field = fmt.Sprintf("hop%d", i+1)
 				}
-				return nil, "", err
+				return nil, nil, "", err
 			}
+			tpls = []hopTemplate{{o, head}}
 		case h.Own != nil:
-			head = fmt.Sprintf("%s%d", TagHopPrefix, i+1)
+			head := fmt.Sprintf("%s%d", TagHopPrefix, i+1)
 			o, err := ownOutbound(h.Own, head)
 			if err != nil {
-				return nil, "", hopErr(i, err)
+				return nil, nil, "", hopErr(i, err)
 			}
-			outs = []map[string]any{o}
+			tpls = []hopTemplate{{[]map[string]any{o}, head}}
+		case len(h.Group) > 0:
+			if len(h.Group) < 2 || len(h.Group) > MaxGroup {
+				return nil, nil, "", hopErr(i, ErrGroupSize)
+			}
+			for k, m := range h.Group {
+				head := fmt.Sprintf("%s%dm%d", TagHopPrefix, i+1, k+1)
+				o, err := ownOutbound(m, head)
+				if err != nil {
+					return nil, nil, "", hopErr(i, err)
+				}
+				tpls = append(tpls, hopTemplate{[]map[string]any{o}, head})
+			}
+			strategy = h.Strategy
 		default:
-			return nil, "", hopErr(i, ErrHopIncomplete)
+			return nil, nil, "", hopErr(i, ErrHopIncomplete)
 		}
-		if prevHead != "" {
-			byTag := map[string]map[string]any{}
-			for _, o := range outs {
-				byTag[o["tag"].(string)] = o
+		var next []string
+		var hopOuts []map[string]any
+		for pi, p := range prev {
+			for _, t := range tpls {
+				if len(prev) > 1 {
+					t = retag(t, fmt.Sprintf("@%d", pi+1))
+				}
+				if p != "" {
+					byTag := map[string]map[string]any{}
+					for _, o := range t.outs {
+						byTag[o["tag"].(string)] = o
+					}
+					first := tail(byTag, t.head)
+					if err := links.CheckChainable(links.Outbound(first)); err != nil {
+						return nil, nil, "", hopErr(i, fmt.Errorf("%w: %w", ErrNotChainable, err))
+					}
+					setDialerProxy(first, p)
+				}
+				hopOuts = append(hopOuts, t.outs...)
+				next = append(next, t.head)
 			}
-			first := tail(byTag, head)
-			if err := links.CheckChainable(links.Outbound(first)); err != nil {
-				return nil, "", hopErr(i, fmt.Errorf("%w: %w", ErrNotChainable, err))
-			}
-			setDialerProxy(first, prevHead)
 		}
-		groups = append(groups, outs)
-		prevHead = head
+		if total += len(hopOuts); total > MaxOutbounds {
+			return nil, nil, "", &Error{Field: "chain", Err: ErrTooWide}
+		}
+		groups = append(groups, hopOuts)
+		prev = next
 	}
-	// Exit hop first (Xray's default outbound), then the hops before it from the exit inwards.
-	var outs []map[string]any
+	if len(prev) > 1 {
+		// Nothing dials through the exit outbounds, so they can be renamed for the balancer's selector.
+		last := groups[len(groups)-1]
+		for n, h := range prev {
+			for _, o := range last {
+				if o["tag"] == h {
+					o["tag"] = fmt.Sprintf("%s%02d", TagExitPrefix, n+1)
+				}
+			}
+			prev[n] = fmt.Sprintf("%s%02d", TagExitPrefix, n+1)
+		}
+	}
 	for i := len(groups) - 1; i >= 0; i-- {
 		outs = append(outs, groups[i]...)
 	}
@@ -388,15 +492,57 @@ func Outbounds(hops []Hop) ([]map[string]any, string, error) {
 		map[string]any{"tag": TagDirect, "protocol": "freedom"},
 		map[string]any{"tag": TagBlock, "protocol": "blackhole"},
 	)
-	return outs, prevHead, nil
+	if strategy == "" {
+		strategy = StrategyFastest
+	}
+	return outs, prev, strategy, nil
+}
+
+// retag copies a hop's outbounds with suffix added to every tag (and to dialerProxy references among them).
+func retag(t hopTemplate, suffix string) hopTemplate {
+	own := map[string]bool{}
+	for _, o := range t.outs {
+		own[o["tag"].(string)] = true
+	}
+	var c hopTemplate
+	for _, o := range t.outs {
+		b, _ := json.Marshal(o)
+		var cp map[string]any
+		json.Unmarshal(b, &cp)
+		cp["tag"] = cp["tag"].(string) + suffix
+		if d := dialerProxy(cp); own[d] {
+			setDialerProxy(cp, d+suffix)
+		}
+		c.outs = append(c.outs, cp)
+	}
+	c.head = t.head + suffix
+	return c
+}
+
+// balance turns rules sending traffic to TagBalancer into balancer rules, adds a final rule sending everything
+// else to the balancer (the default outbound is one path only), and returns the balancer. Its fallback is
+// always TagBlock: until the first probe, and when every path is down, traffic stops (fail-closed, D46).
+func balance(rules []map[string]any, strategy, ns string) ([]map[string]any, map[string]any) {
+	for _, r := range rules {
+		if r["outboundTag"] == ns+TagBalancer {
+			delete(r, "outboundTag")
+			r["balancerTag"] = ns + TagBalancer
+		}
+	}
+	rules = append(rules, map[string]any{"network": "tcp,udp", "balancerTag": ns + TagBalancer})
+	return rules, map[string]any{
+		"tag": ns + TagBalancer, "selector": []any{ns + TagExitPrefix},
+		"strategy": map[string]any{"type": strategy}, "fallbackTag": ns + TagBlock,
+	}
 }
 
 // Hops lists the server addresses a connection passes, from the phone outwards (the last one is the exit).
 func Hops(hops []Hop) ([]string, error) {
-	outs, head, err := Outbounds(hops)
+	outs, heads, _, err := route(hops)
 	if err != nil {
 		return nil, err
 	}
+	head := heads[0] // with a group: the first member's path
 	byTag := map[string]map[string]any{}
 	for _, o := range outs {
 		byTag[o["tag"].(string)] = o
@@ -446,13 +592,37 @@ func Build(s Spec) ([]byte, error) {
 	if s.Routing.DomainStrategy == "" {
 		s.Routing.DomainStrategy = routing.AsIs
 	}
-	outs, head, err := Outbounds(s.Hops)
+	outs, heads, strategy, err := route(s.Hops)
 	if err != nil {
 		return nil, err
+	}
+	head := heads[0]
+	if len(heads) > 1 {
+		head = TagBalancer
 	}
 	rules, err := s.Routing.Compile(head)
 	if err != nil {
 		return nil, &Error{Field: "routing", Err: err}
+	}
+	var balancer, observatory map[string]any
+	if head == TagBalancer {
+		rules, balancer = balance(rules, strategy, "")
+		iv := s.Probe.Interval
+		if iv == 0 {
+			iv = DefaultProbeInterval
+		}
+		if iv < 30*time.Second {
+			return nil, ferr("probe", "probe interval %v is too short", iv)
+		}
+		if err := checkProbeURL(s.Probe.URL); err != nil {
+			return nil, &Error{Field: "probe", Err: err}
+		}
+		observatory = map[string]any{
+			"subjectSelector": []any{TagExitPrefix},
+			"pingConfig": map[string]any{
+				"destination": s.Probe.URL, "interval": iv.String(), "sampling": 1, "timeout": "5s", "httpMethod": "HEAD",
+			},
+		}
 	}
 	lvl := s.LogLevel
 	if !logLevels[lvl] {
@@ -561,7 +731,13 @@ func Build(s Spec) ([]byte, error) {
 			}
 			return l
 		}(),
-		"routing": map[string]any{"domainStrategy": s.Routing.DomainStrategy, "rules": rules},
+		"routing": func() map[string]any {
+			r := map[string]any{"domainStrategy": s.Routing.DomainStrategy, "rules": rules}
+			if balancer != nil {
+				r["balancers"] = []any{balancer}
+			}
+			return r
+		}(),
 		"policy": map[string]any{
 			"levels": map[string]any{"0": map[string]any{"handshake": 4, "connIdle": 300, "uplinkOnly": 1, "downlinkOnly": 1,
 				"statsUserUplink": false, "statsUserDownlink": false}},
@@ -573,6 +749,9 @@ func Build(s Spec) ([]byte, error) {
 	}
 	if dnsCfg != nil {
 		cfg["dns"] = dnsCfg
+	}
+	if observatory != nil {
+		cfg["burstObservatory"] = observatory
 	}
 	b, err := json.MarshalIndent(cfg, "", "  ")
 	if err != nil {
@@ -591,9 +770,13 @@ var dialerSeq atomic.Uint64
 // Its tags get a unique prefix ("t<N>-"): Xray resolves dialerProxy through one process-wide registry of
 // live instances (see runner), so a temporary instance must not reuse the running proxy's tags.
 func BuildDialer(hops []Hop) ([]byte, error) {
-	outs, head, err := Outbounds(hops)
+	outs, heads, _, err := route(hops)
 	if err != nil {
 		return nil, err
+	}
+	head := heads[0]
+	if len(heads) > 1 {
+		head = TagBalancer
 	}
 	ns := fmt.Sprintf("t%d-", dialerSeq.Add(1))
 	for _, o := range outs {
@@ -609,6 +792,14 @@ func BuildDialer(hops []Hop) ([]byte, error) {
 			r["outboundTag"] = ns + t
 		}
 	}
+	rt := map[string]any{"domainStrategy": routing.AsIs}
+	if len(heads) > 1 {
+		// A one-off request has no time to wait for probes: any path (a dead one just fails the request).
+		var b map[string]any
+		rules, b = balance(rules, StrategyAnyLive, ns)
+		rt["balancers"] = []any{b}
+	}
+	rt["rules"] = rules
 	l := make([]any, len(outs))
 	for i, o := range outs {
 		l[i] = o
@@ -616,8 +807,25 @@ func BuildDialer(hops []Hop) ([]byte, error) {
 	return json.Marshal(map[string]any{
 		"log":       map[string]any{"loglevel": "warning", "access": "none"},
 		"outbounds": l,
-		"routing":   map[string]any{"domainStrategy": routing.AsIs, "rules": rules},
+		"routing":   rt,
 	})
+}
+
+// checkProbeURL accepts an https:// URL to a public host (the exit-IP check URL, D46): never a LAN or loopback
+// address, which would let probes reach the local network.
+func checkProbeURL(u string) error {
+	pu, err := url.Parse(u)
+	if err != nil || pu.Scheme != "https" || pu.Hostname() == "" {
+		return fmt.Errorf("probe URL %q must be an https:// URL", u)
+	}
+	h := pu.Hostname()
+	if a, err := netip.ParseAddr(h); err == nil && (!a.IsGlobalUnicast() || a.IsPrivate()) {
+		return fmt.Errorf("probe URL %q must not point at a local address", u)
+	}
+	if h == "localhost" || strings.HasSuffix(h, ".localhost") || strings.HasSuffix(h, ".local") {
+		return fmt.Errorf("probe URL %q must not point at a local address", u)
+	}
+	return nil
 }
 
 // Audit re-checks a generated config against the security policy (defence in depth, also used in tests).
@@ -672,6 +880,28 @@ func Audit(cfg []byte) error {
 				}
 			}
 		case "inbounds", "outbounds", "routing", "policy", "stats":
+		case "burstObservatory": // group probes (D46): only these settings, to a public https URL
+			b, _ := v.(map[string]any)
+			for bk := range b {
+				if bk != "subjectSelector" && bk != "pingConfig" {
+					return fmt.Errorf("burstObservatory setting %q is not allowed", bk)
+				}
+			}
+			pc, _ := b["pingConfig"].(map[string]any)
+			for pk := range pc {
+				switch pk {
+				case "destination", "interval", "sampling", "timeout", "httpMethod":
+				default:
+					return fmt.Errorf("pingConfig setting %q is not allowed", pk)
+				}
+			}
+			d, _ := pc["destination"].(string)
+			if err := checkProbeURL(d); err != nil {
+				return err
+			}
+			if err := auditSelector(b["subjectSelector"], c); err != nil {
+				return err
+			}
 		case "dns": // only in VPN mode, and only DNS-over-HTTPS to IP addresses (never the local resolver)
 			if !vpn {
 				return errors.New(`top-level "dns" outside VPN mode`)
@@ -753,6 +983,43 @@ func Audit(cfg []byte) error {
 	if len(outs) == 0 {
 		return errors.New("no outbounds")
 	}
+	// Balancers (groups, D46): fallback only to block, members only proxy outbounds, and every balancerTag in
+	// a rule names one of them.
+	balancers := map[string]bool{}
+	bl, _ := rt["balancers"].([]any)
+	for _, x := range bl {
+		b, _ := x.(map[string]any)
+		for bk := range b {
+			switch bk {
+			case "tag", "selector", "strategy", "fallbackTag":
+			default:
+				return fmt.Errorf("balancer setting %q is not allowed", bk)
+			}
+		}
+		if b["fallbackTag"] != TagBlock {
+			return errors.New("a balancer must fall back to block (fail-closed)")
+		}
+		st, _ := b["strategy"].(map[string]any)
+		if t := st["type"]; t != StrategyFastest && t != StrategyAnyLive {
+			return fmt.Errorf("balancer strategy %v is not allowed", t)
+		}
+		if err := auditSelector(b["selector"], c); err != nil {
+			return err
+		}
+		tag, _ := b["tag"].(string)
+		balancers[tag] = true
+	}
+	if len(bl) > 0 && c["burstObservatory"] == nil {
+		return errors.New("a balancer without probes would never find a live path")
+	}
+	for _, x := range rules {
+		r, _ := x.(map[string]any)
+		if bt, ok := r["balancerTag"]; ok {
+			if t, _ := bt.(string); !balancers[t] || r["outboundTag"] != nil {
+				return fmt.Errorf("rule to unknown balancer %v", bt)
+			}
+		}
+	}
 	first, _ := outs[0].(map[string]any)
 	if p := first["protocol"]; p == "freedom" || p == "blackhole" {
 		return errors.New("default outbound must be the proxy chain (fail-closed)")
@@ -820,4 +1087,37 @@ func BlockAll(cfg []byte) ([]byte, error) {
 	}
 	c["outbounds"] = outs
 	return json.Marshal(c)
+}
+
+// auditSelector checks a balancer or observatory selector (tag prefixes): it must match at least one outbound,
+// and only proxy outbounds, never direct, block or dns.
+func auditSelector(sel any, c map[string]any) error {
+	l, _ := sel.([]any)
+	if len(l) == 0 {
+		return errors.New("empty selector")
+	}
+	outs, _ := c["outbounds"].([]any)
+	for _, x := range l {
+		p, _ := x.(string)
+		if p == "" {
+			return errors.New("empty selector prefix")
+		}
+		n := 0
+		for _, y := range outs {
+			o, _ := y.(map[string]any)
+			t, _ := o["tag"].(string)
+			if !strings.HasPrefix(t, p) {
+				continue
+			}
+			switch o["protocol"] {
+			case "freedom", "blackhole", "dns":
+				return fmt.Errorf("selector %q reaches %s", p, t)
+			}
+			n++
+		}
+		if n == 0 {
+			return fmt.Errorf("selector %q matches no outbound", p)
+		}
+	}
+	return nil
 }

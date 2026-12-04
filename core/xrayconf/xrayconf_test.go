@@ -613,3 +613,134 @@ func TestBlockAllAndMark(t *testing.T) {
 		t.Fatal("tun gone")
 	}
 }
+
+const (
+	grpA     = "trojan://p@a.example.com:443"
+	grpB     = "trojan://p@b.example.com:443"
+	probeURL = "https://api.example.com/ip"
+)
+
+func dp(o map[string]any) string { return dialerProxy(o) }
+
+// A group as the only hop: one outbound per member renamed exit-NN, a balancer over them that falls back to
+// block, probes to the given URL, and every proxy rule and the rest of the traffic sent to the balancer (D46).
+func TestGroupOnly(t *testing.T) {
+	m := build(t, Spec{Hops: []Hop{GroupHop([]links.Outbound{own(t, grpA), own(t, grpB)}, "")}, Inbound: goodIn,
+		Probe: Probe{URL: probeURL}})
+	if got := tags(outs(m)); got != "exit-01,exit-02,direct,block" {
+		t.Fatal(got)
+	}
+	rt := m["routing"].(map[string]any)
+	b := rt["balancers"].([]any)[0].(map[string]any)
+	if b["tag"] != TagBalancer || b["fallbackTag"] != TagBlock || b["strategy"].(map[string]any)["type"] != StrategyFastest ||
+		b["selector"].([]any)[0] != TagExitPrefix {
+		t.Fatalf("balancer: %v", b)
+	}
+	rules := rt["rules"].([]any)
+	last := rules[len(rules)-1].(map[string]any)
+	if last["balancerTag"] != TagBalancer || last["outboundTag"] != nil {
+		t.Fatalf("no catch-all to the balancer: %v", last)
+	}
+	for _, x := range rules {
+		if x.(map[string]any)["outboundTag"] == TagBalancer {
+			t.Fatal("a rule sends to the balancer as an outbound")
+		}
+	}
+	pc := m["burstObservatory"].(map[string]any)["pingConfig"].(map[string]any)
+	if pc["destination"] != probeURL || pc["interval"] != "3m0s" {
+		t.Fatalf("probes: %v", pc)
+	}
+
+	if _, err := Build(Spec{Hops: []Hop{GroupHop([]links.Outbound{own(t, grpA)}, "")}, Inbound: goodIn, Probe: Probe{URL: probeURL}}); err == nil {
+		t.Error("one-member group accepted")
+	}
+	if _, err := Build(Spec{Hops: []Hop{GroupHop([]links.Outbound{own(t, grpA), own(t, grpB)}, "")}, Inbound: goodIn}); err == nil {
+		t.Error("group without a probe URL accepted")
+	}
+	for _, bad := range []string{"http://api.example.com/", "https://192.168.1.1/", "https://127.0.0.1/", "https://localhost/"} {
+		if _, err := Build(Spec{Hops: []Hop{GroupHop([]links.Outbound{own(t, grpA), own(t, grpB)}, "")}, Inbound: goodIn, Probe: Probe{URL: bad}}); err == nil {
+			t.Errorf("probe URL %q accepted", bad)
+		}
+	}
+}
+
+// A group in the middle: the next hop is repeated once per member, each copy dialed through its member; the
+// copies are the paths. A group after a single hop is dialed through it. Groups in a row multiply, capped.
+func TestGroupInChain(t *testing.T) {
+	grp := GroupHop([]links.Outbound{own(t, grpA), own(t, grpB)}, StrategyAnyLive)
+	m := build(t, Spec{Hops: []Hop{grp, OwnHop(own(t, vpsLink))}, Inbound: goodIn, Probe: Probe{URL: probeURL}})
+	o := outs(m)
+	if got := tags(o); got != "exit-01,exit-02,hop1m1,hop1m2,direct,block" {
+		t.Fatal(got)
+	}
+	if dp(o[0]) != "hop1m1" || dp(o[1]) != "hop1m2" || dp(o[2]) != "" {
+		t.Fatalf("paths: %v %v %v", dp(o[0]), dp(o[1]), dp(o[2]))
+	}
+	if m["routing"].(map[string]any)["balancers"].([]any)[0].(map[string]any)["strategy"].(map[string]any)["type"] != StrategyAnyLive {
+		t.Fatal("strategy not kept")
+	}
+
+	m = build(t, Spec{Hops: []Hop{OwnHop(own(t, vpsLink)), grp}, Inbound: goodIn, Probe: Probe{URL: probeURL}})
+	o = outs(m)
+	if got := tags(o); got != "exit-01,exit-02,hop1,direct,block" || dp(o[0]) != "hop1" || dp(o[1]) != "hop1" {
+		t.Fatalf("%s %v %v", got, dp(o[0]), dp(o[1]))
+	}
+
+	// Addresses follow the first path.
+	if a, _ := Hops([]Hop{grp, OwnHop(own(t, vpsLink))}); strings.Join(a, " ") != "a.example.com vps.example.com" {
+		t.Fatal(a)
+	}
+
+	var eight []links.Outbound
+	for i := 0; i < MaxGroup; i++ {
+		eight = append(eight, own(t, grpA))
+	}
+	if _, err := Build(Spec{Hops: []Hop{GroupHop(eight, ""), GroupHop(eight, "")}, Inbound: goodIn, Probe: Probe{URL: probeURL}}); err == nil {
+		t.Error("8 x 8 paths accepted")
+	}
+	// Only one group: chains without one keep a plain config.
+	if m := build(t, Spec{Hops: []Hop{OwnHop(own(t, vpsLink))}, Inbound: goodIn}); m["burstObservatory"] != nil || m["routing"].(map[string]any)["balancers"] != nil {
+		t.Fatal("balancer without a group")
+	}
+}
+
+// The audit refuses a balancer that could leak or reach the wrong outbounds (D46).
+func TestAuditGroups(t *testing.T) {
+	b, err := Build(Spec{Hops: []Hop{GroupHop([]links.Outbound{own(t, grpA), own(t, grpB)}, "")}, Inbound: goodIn, Probe: Probe{URL: probeURL}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mutate := func(src []byte, f func(map[string]any)) []byte {
+		var m map[string]any
+		json.Unmarshal(src, &m)
+		f(m)
+		r, _ := json.Marshal(m)
+		return r
+	}
+	bal := func(m map[string]any) map[string]any {
+		return m["routing"].(map[string]any)["balancers"].([]any)[0].(map[string]any)
+	}
+	cases := map[string][]byte{
+		"fallback to direct": mutate(b, func(m map[string]any) { bal(m)["fallbackTag"] = TagDirect }),
+		"no fallback":        mutate(b, func(m map[string]any) { delete(bal(m), "fallbackTag") }),
+		"selector to direct": mutate(b, func(m map[string]any) { bal(m)["selector"] = []any{"dir"} }),
+		"selector to all":    mutate(b, func(m map[string]any) { bal(m)["selector"] = []any{""} }),
+		"unknown strategy":   mutate(b, func(m map[string]any) { bal(m)["strategy"] = map[string]any{"type": "leastLoad"} }),
+		"no probes":          mutate(b, func(m map[string]any) { delete(m, "burstObservatory") }),
+		"probe to the LAN": mutate(b, func(m map[string]any) {
+			m["burstObservatory"].(map[string]any)["pingConfig"].(map[string]any)["destination"] = "https://192.168.0.1/"
+		}),
+		"observatory to block": mutate(b, func(m map[string]any) {
+			m["burstObservatory"].(map[string]any)["subjectSelector"] = []any{"blo"}
+		}),
+		"rule to unknown balancer": mutate(b, func(m map[string]any) {
+			rules := m["routing"].(map[string]any)["rules"].([]any)
+			rules[len(rules)-1].(map[string]any)["balancerTag"] = "other"
+		}),
+	}
+	for name, cfg := range cases {
+		if Audit(cfg) == nil {
+			t.Errorf("audit passed: %s", name)
+		}
+	}
+}
