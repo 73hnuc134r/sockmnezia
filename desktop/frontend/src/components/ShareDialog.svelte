@@ -7,7 +7,7 @@
   import Modal from "./Modal.svelte";
 
   // Shares a saved server (its link) or chain (links, or Xray JSON for chains without Amnezia), with a QR code.
-  let { kind, id = "", name = "", withAmnezia = false, onclose }: { kind: "server" | "chain" | "all"; id?: string; name?: string; withAmnezia?: boolean; onclose: () => void } = $props();
+  let { kind, id = "", name = "", withAmnezia = false, onclose }: { kind: "server" | "chain" | "group" | "all"; id?: string; name?: string; withAmnezia?: boolean; onclose: () => void } = $props();
 
   let format = $state<"links" | "xray">("links");
   let text = $state("");
@@ -18,7 +18,7 @@
     const f = format;
     error = "";
     qr = "";
-    (kind === "all" ? Core.ShareAll() : kind === "server" ? Core.ShareServer(id) : Core.ShareChain(id, f))
+    (kind === "all" ? Core.ShareAll() : kind === "server" ? Core.ShareServer(id) : kind === "group" ? Core.ShareGroup(id) : Core.ShareChain(id, f))
       .then(async (s) => {
         text = s;
         qr = await Desktop.QR(s.trim()).catch(() => "");

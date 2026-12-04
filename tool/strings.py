@@ -7,7 +7,7 @@ import json, os, sys
 S = {  # key: (english, russian)
  "app_name": ("sockmnezia", "sockmnezia"),
  # Material 3 redesign (D43)
- "active_chain": ("Active chain", "Активная цепочка"), "active_server": ("Active server", "Активный сервер"), "chain_edit_full": ("Edit chain", "Изменить цепочку"),
+ "active_chain": ("Active chain", "Активная цепочка"), "active_server": ("Active server", "Активный сервер"), "active_group": ("Active group", "Активная группа"), "chain_edit_full": ("Edit chain", "Изменить цепочку"),
  "conn_tap_check": ("Tap to check the exit IP and country", "Нажмите, чтобы проверить выходной IP и страну"),
  "mode_title": ("How apps use it", "Как приложения подключаются"),
  "mode_proxy_long": ("Local proxy", "Локальный прокси"), "mode_vpn_long": ("Whole device (VPN)", "Всё устройство (VPN)"),
@@ -24,6 +24,21 @@ S = {  # key: (english, russian)
  "vpn_split_warning": ("Only some apps use the VPN. This doesn't hide your server, and apps outside the VPN can link your two addresses. Sending everything through the VPN is safer.", "VPN используют не все приложения. Это не скрывает сервер, а приложения вне VPN могут связать два ваших адреса. Надёжнее пускать через VPN всё."),
  "vpn_close_ports": ("Close the proxy ports in VPN mode", "Закрывать порты прокси в режиме VPN"),
  "vpn_close_ports_hint": ("Even with a password, an open port on this phone tells apps that scan for it that a proxy is installed. Apps set up to use the proxy stop working while the VPN runs.", "Даже с паролем открытый порт на телефоне показывает сканирующим приложениям, что установлен прокси. Приложения, настроенные на прокси, не работают, пока включён VPN."),
+ "title_group": ("Group", "Группа"), "group_new": ("New group", "Новая группа"),
+ "selector_groups": ("Groups", "Группы"),
+ "group_name_hint": ("e.g. My servers", "например, Мои серверы"),
+ "group_strategy": ("Use", "Использовать"),
+ "group_fastest": ("Fastest", "Самый быстрый"), "group_any": ("Any live one", "Любой рабочий"),
+ "group_fastest_hint": ("The server with the lowest delay in the last check. Traffic may move when delays change.", "Сервер с наименьшей задержкой в последней проверке. Трафик может переходить, когда задержки меняются."),
+ "group_any_hint": ("Any server that answered the last check. Traffic stays put until that server fails.", "Любой сервер, ответивший на последнюю проверку. Трафик остаётся на нём, пока сервер работает."),
+ "group_members": ("Servers (%1$d of up to %2$d)", "Серверы (%1$d, не больше %2$d)"),
+ "group_need_servers": ("Add at least two servers first.", "Сначала добавьте хотя бы два сервера."),
+ "group_fail_closed": ("The servers are checked every few minutes through the exit-IP check address, and traffic goes through a live one. Right after start, and when none answers, traffic stops: nothing goes around the group.", "Серверы проверяются каждые несколько минут через адрес проверки IP, трафик идёт через рабочий. Сразу после запуска и когда ни один не отвечает, трафик останавливается: в обход группы ничего не идёт."),
+ "group_use": ("Use this group", "Использовать группу"), "group_saved": ("Group saved", "Группа сохранена"),
+ "group_delete_q": ("Delete group %1$s?", "Удалить группу %1$s?"),
+ "group_used_in": ("Used in: %1$s. Take it out of those chains to delete it.", "Используется в: %1$s. Чтобы удалить, уберите её из этих цепочек."),
+ "group_share_hint": ("Other sockmnezia apps import it as a group; other apps import the servers.", "Другие копии sockmnezia импортируют это как группу, другие приложения — как отдельные серверы."),
+ "import_groups": ("Groups: %1$s", "Группы: %1$s"),
  "your_rules": ("Your rules", "Ваши правила"), "first_match_wins": ("first match wins", "срабатывает первое"),
  "not_matched": ("Not matched by any rule", "Не подошло ни одно правило"),
  "chain_fail_closed": ("If any hop fails, traffic stops. Nothing goes around the chain.", "Если какой-то узел не работает, трафик останавливается. В обход цепочки ничего не идёт."),
@@ -325,6 +340,7 @@ P = {  # plurals: key -> ({quantity: en}, {quantity: ru})
 
 # Desktop-only strings (desktop/frontend). Placeholders as above: %1$s, %d.
 D = {
+ "d_group_size": ("%1$d servers", "серверов: %1$d"),
  "d_this_pc": ("This PC", "Этот компьютер"),
  "d_active_chain": ("Active chain", "Активная цепочка"), "d_active_server": ("Active server", "Активный сервер"),
  "d_how_apps": ("How apps use it", "Как приложения его используют"),

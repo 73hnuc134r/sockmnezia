@@ -200,3 +200,14 @@ private fun qr(text: String): Bitmap {
     val px = IntArray(m.width * m.height) { i -> if (m.get(i % m.width, i / m.width)) android.graphics.Color.BLACK else android.graphics.Color.WHITE }
     return Bitmap.createBitmap(px, m.width, m.height, Bitmap.Config.ARGB_8888)
 }
+
+/** Share sheet for a saved group (D46): a header line and its servers' links. */
+@Composable
+fun GroupShareSheet(id: String, name: String, onDismiss: () -> Unit) {
+    ShareSheet(
+        title = stringResource(R.string.share_title, name),
+        formats = listOf(ShareFormat(stringResource(R.string.share_format_links)) { Core.shareGroup(id) }),
+        notes = listOf(stringResource(R.string.group_share_hint)),
+        onDismiss = onDismiss,
+    )
+}

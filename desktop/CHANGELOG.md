@@ -4,6 +4,13 @@ Each `## <version>` section becomes the GitHub release notes for the `desktop-v<
 (`tool/changelog.sh <version> desktop`). The Android app has its own changelog (`CHANGELOG.md`). Write for people
 using the app.
 
+## 0.1.9
+
+- Server groups: put 2–8 of your servers in a group and use it like one server, on its own, as a hop in a chain or
+  from the tray. The app checks them every minute and sends traffic through a live one (the fastest, or any live
+  one); if none answers, traffic stops. New group: Add server → New group.
+- Importing a full Xray config that balances between several servers creates a group of them.
+
 ## 0.1.8
 
 - After a connection check, Connect warns when sites see the same address you connect to: apps that report your

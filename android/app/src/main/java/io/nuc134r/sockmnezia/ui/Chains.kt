@@ -135,7 +135,9 @@ fun networkLabel(n: String) = when (n) {
 /** Pills for a hop: "amnezia" for Amnezia, otherwise the server's protocol, security, transport and port. */
 @Composable
 fun HopTags(h: HopInfo, modifier: Modifier = Modifier, withPort: Boolean = true, onPrimary: Boolean = false) {
-    if (h.isAmnezia) {
+    if (h.isGroup) {
+        GroupTags(h.members.size, h.strategy, modifier, onPrimary)
+    } else if (h.isAmnezia) {
         Pill("amnezia", MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer, modifier)
     } else if (!h.missing) {
         ServerTags(h.protocol, h.security, h.network, if (withPort) h.port else 0, modifier, onPrimary)
@@ -159,4 +161,16 @@ private fun TcpPill() {
             scope.launch { snackbar.showSnackbar(text, withDismissAction = true) }
         },
     )
+}
+
+/** A group's pills (D46): its size and how it picks a server. */
+@Composable
+fun GroupTags(size: Int, strategy: String, modifier: Modifier = Modifier, onPrimary: Boolean = false) {
+    val cs = MaterialTheme.colorScheme
+    val (bg, fg) = if (onPrimary) cs.onPrimaryContainer.copy(alpha = 0.14f) to cs.onPrimaryContainer else cs.tertiaryContainer to cs.onTertiaryContainer
+    val (nbg, nfg) = neutralPill(onPrimary)
+    Row(modifier, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
+        Pill(androidx.compose.ui.res.pluralStringResource(R.plurals.servers_count, size, size), bg, fg)
+        Pill(stringResource(if (strategy == io.nuc134r.sockmnezia.core.GroupStrategy.ANY) R.string.group_any else R.string.group_fastest), nbg, nfg)
+    }
 }

@@ -1,6 +1,17 @@
 # 12 · Server groups (failover / balancing)
 
-Status: plan approved (D46), not started. Follow-up to D45.
+Status: implemented (phases 1 and 2) in Android 1.1.15 / desktop 0.1.9; subscription URLs (phase 3) not done.
+Follow-up to D45.
+
+Implementation notes:
+- Right after start, traffic is blocked until the first probe round finishes (a few seconds): Xray's burst
+  observatory runs one round at start, and `leastPing` has no choice before it (fallback: block).
+- One-off requests (Test, the exit check before start, gateway fetch through a chain) build a config with no
+  observatory and the *random* strategy: they can't wait for probes; a dead member just fails that request.
+- `transport/internet/tagged/taggedimpl` must be linked with the observatory: without it the first probe crashes
+  the core on a nil function (caught by `runner/TestGroupFailover`).
+- A group selected on its own is `ActiveGroup`; in a chain it is a hop `{kind: group, group: <id>}`. Tests take
+  `group:<id>` in place of a chain ID.
 
 ## Goal
 

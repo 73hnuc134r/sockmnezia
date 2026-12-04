@@ -85,6 +85,8 @@ object Routes {
     const val VPN_APPS = "vpn_apps/{mode}"
     fun vpnApps(mode: String) = "vpn_apps/$mode"
     const val SERVER = "server/{id}"
+    const val GROUP = "group/{id}"
+    fun group(id: String) = "group/$id"
     fun server(id: String) = "server/$id"
     /** Chain route argument for a new chain. */
     const val NEW = "new"
@@ -188,6 +190,9 @@ fun AppRoot() {
                 }
                 composable(Routes.SERVER, arguments = listOf(navArgument("id") { type = NavType.StringType })) {
                     Screen(nav, R.string.title_server, back = true) { ServerEditScreen(nav, it.arguments?.getString("id") ?: Routes.NEW) }
+                }
+                composable(Routes.GROUP, arguments = listOf(navArgument("id") { type = NavType.StringType })) {
+                    Screen(nav, R.string.title_group, back = true) { io.nuc134r.sockmnezia.ui.screens.GroupEditScreen(nav, it.arguments?.getString("id") ?: Routes.NEW) }
                 }
                 composable(Routes.CHAIN, arguments = listOf(navArgument("id") { type = NavType.StringType })) {
                     Screen(nav, R.string.title_chain, back = true) { ChainEditScreen(nav, it.arguments?.getString("id") ?: Routes.NEW) }

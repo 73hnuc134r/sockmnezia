@@ -500,3 +500,9 @@ For the plan in `docs/12-server-groups.md` (not implemented yet):
 - New groups default to *Fastest* (Xray `leastPing`).
 - The health probes use the exit-IP check URL (`Options.ExitIPURL`), not a separate endpoint.
 
+Implemented 2026-12-04 (`docs/12-server-groups.md`, implementation notes): `xrayconf` builds every path through
+the chain (a hop after a group is repeated per member), names the exits `exit-NN`, balances over them with
+`fallbackTag: block`, and probes with `burstObservatory` to the exit-IP URL (3 min on Android, 1 min elsewhere).
+The audit allows balancers only with a block fallback, selectors reaching only proxy outbounds, and probes only to
+a public https URL; tested, plus a real-Xray failover test.
+

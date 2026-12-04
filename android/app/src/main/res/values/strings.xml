@@ -4,6 +4,7 @@
     <string name="app_name" translatable="false">sockmnezia</string>
     <string name="active_chain">Active chain</string>
     <string name="active_server">Active server</string>
+    <string name="active_group">Active group</string>
     <string name="chain_edit_full">Edit chain</string>
     <string name="conn_tap_check">Tap to check the exit IP and country</string>
     <string name="mode_title">How apps use it</string>
@@ -27,6 +28,24 @@
     <string name="vpn_split_warning">Only some apps use the VPN. This doesn\'t hide your server, and apps outside the VPN can link your two addresses. Sending everything through the VPN is safer.</string>
     <string name="vpn_close_ports">Close the proxy ports in VPN mode</string>
     <string name="vpn_close_ports_hint">Even with a password, an open port on this phone tells apps that scan for it that a proxy is installed. Apps set up to use the proxy stop working while the VPN runs.</string>
+    <string name="title_group">Group</string>
+    <string name="group_new">New group</string>
+    <string name="selector_groups">Groups</string>
+    <string name="group_name_hint">e.g. My servers</string>
+    <string name="group_strategy">Use</string>
+    <string name="group_fastest">Fastest</string>
+    <string name="group_any">Any live one</string>
+    <string name="group_fastest_hint">The server with the lowest delay in the last check. Traffic may move when delays change.</string>
+    <string name="group_any_hint">Any server that answered the last check. Traffic stays put until that server fails.</string>
+    <string name="group_members">Servers (%1$d of up to %2$d)</string>
+    <string name="group_need_servers">Add at least two servers first.</string>
+    <string name="group_fail_closed">The servers are checked every few minutes through the exit-IP check address, and traffic goes through a live one. Right after start, and when none answers, traffic stops: nothing goes around the group.</string>
+    <string name="group_use">Use this group</string>
+    <string name="group_saved">Group saved</string>
+    <string name="group_delete_q">Delete group %1$s?</string>
+    <string name="group_used_in">Used in: %1$s. Take it out of those chains to delete it.</string>
+    <string name="group_share_hint">Other sockmnezia apps import it as a group; other apps import the servers.</string>
+    <string name="import_groups">Groups: %1$s</string>
     <string name="your_rules">Your rules</string>
     <string name="first_match_wins">first match wins</string>
     <string name="not_matched">Not matched by any rule</string>

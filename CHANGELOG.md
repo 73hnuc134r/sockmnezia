@@ -3,6 +3,16 @@
 Each `## <version>` section becomes the GitHub release notes for that tag (tool/changelog.sh) and is
 shown in the app's update card. Write for people using the app, not for developers.
 
+## 1.1.15
+
+- Server groups: put 2–8 of your servers in a group and use it like one server, on its own or as a hop in a
+  chain. The app checks the servers every few minutes and sends traffic through a live one (the fastest, or any
+  live one). If a server goes down, traffic moves to another by itself; if none answers, traffic stops (nothing
+  goes around the group). New group: Add → New group in the server list.
+- Importing a full Xray config that balances between several servers (observatory + balancers) creates a group
+  of them instead of keeping only the first server.
+- A server that is in a group can't be deleted until it is taken out of the group.
+
 ## 1.1.14
 
 - After you check the connection, Home warns when sites see the same address you connect to: apps that report

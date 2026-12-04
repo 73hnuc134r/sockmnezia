@@ -3,6 +3,7 @@
 <resources>
     <string name="active_chain">Активная цепочка</string>
     <string name="active_server">Активный сервер</string>
+    <string name="active_group">Активная группа</string>
     <string name="chain_edit_full">Изменить цепочку</string>
     <string name="conn_tap_check">Нажмите, чтобы проверить выходной IP и страну</string>
     <string name="mode_title">Как приложения подключаются</string>
@@ -26,6 +27,24 @@
     <string name="vpn_split_warning">VPN используют не все приложения. Это не скрывает сервер, а приложения вне VPN могут связать два ваших адреса. Надёжнее пускать через VPN всё.</string>
     <string name="vpn_close_ports">Закрывать порты прокси в режиме VPN</string>
     <string name="vpn_close_ports_hint">Даже с паролем открытый порт на телефоне показывает сканирующим приложениям, что установлен прокси. Приложения, настроенные на прокси, не работают, пока включён VPN.</string>
+    <string name="title_group">Группа</string>
+    <string name="group_new">Новая группа</string>
+    <string name="selector_groups">Группы</string>
+    <string name="group_name_hint">например, Мои серверы</string>
+    <string name="group_strategy">Использовать</string>
+    <string name="group_fastest">Самый быстрый</string>
+    <string name="group_any">Любой рабочий</string>
+    <string name="group_fastest_hint">Сервер с наименьшей задержкой в последней проверке. Трафик может переходить, когда задержки меняются.</string>
+    <string name="group_any_hint">Любой сервер, ответивший на последнюю проверку. Трафик остаётся на нём, пока сервер работает.</string>
+    <string name="group_members">Серверы (%1$d, не больше %2$d)</string>
+    <string name="group_need_servers">Сначала добавьте хотя бы два сервера.</string>
+    <string name="group_fail_closed">Серверы проверяются каждые несколько минут через адрес проверки IP, трафик идёт через рабочий. Сразу после запуска и когда ни один не отвечает, трафик останавливается: в обход группы ничего не идёт.</string>
+    <string name="group_use">Использовать группу</string>
+    <string name="group_saved">Группа сохранена</string>
+    <string name="group_delete_q">Удалить группу %1$s?</string>
+    <string name="group_used_in">Используется в: %1$s. Чтобы удалить, уберите её из этих цепочек.</string>
+    <string name="group_share_hint">Другие копии sockmnezia импортируют это как группу, другие приложения — как отдельные серверы.</string>
+    <string name="import_groups">Группы: %1$s</string>
     <string name="your_rules">Ваши правила</string>
     <string name="first_match_wins">срабатывает первое</string>
     <string name="not_matched">Не подошло ни одно правило</string>

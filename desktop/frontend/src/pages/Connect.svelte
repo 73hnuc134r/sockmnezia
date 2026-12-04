@@ -100,7 +100,7 @@
   <div class="grid">
     <section class="island chain">
       <div class="row nowrap">
-        <span class="cap grow">{st?.server_id ? t("d_active_server") : t("d_active_chain")}</span>
+        <span class="cap grow">{st?.group_id ? t("active_group") : st?.server_id ? t("d_active_server") : t("d_active_chain")}</span>
         {#if st?.chain_id && !st.server_id}
           <button class="btn" onclick={() => (store.page = "servers")}><Icon name="edit" size={18} />{t("chain_edit")}</button>
         {/if}
@@ -114,7 +114,10 @@
               <span class="num" class:amz={h.kind === "amnezia"}>{i + 1}</span>
               <span class="grow hinfo">
                 <span class="ellipsis" class:warnc={h.missing}>{h.missing ? t("hop_missing") : h.name}</span>
-                {#if h.kind === "amnezia"}
+                {#if h.kind === "group"}
+                  <span class="tags"><Tag text={t("d_group_size", h.members?.length ?? 0)} tone="blue" /><Tag text={t(h.strategy === "any" ? "group_any" : "group_fastest")} /></span>
+                  <span class="dim small ellipsis">{(h.members ?? []).map((m) => m.name).join(" · ")}</span>
+                {:else if h.kind === "amnezia"}
                   <span class="tags"><Tag text="Amnezia" tone="blue" /></span>
                 {:else if !h.missing}
                   <ServerTags protocol={h.protocol} security={h.security} network={h.network} port={h.port ?? 0} />

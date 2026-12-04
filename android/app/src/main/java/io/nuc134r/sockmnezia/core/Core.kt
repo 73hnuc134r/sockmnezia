@@ -97,6 +97,7 @@ object Core {
         runCatching { ownServers() }
         runCatching { chains() }
         runCatching { geoStatus() }
+        runCatching { groups() }
     }
 
     // --- proxy ---------------------------------------------------------------------------------------
@@ -208,6 +209,18 @@ object Core {
 
     /** Imports shared text (a chain, links or an outbound JSON); with [dryRun] nothing is saved. */
     suspend fun shareAll(): String = call { it.shareAll() }
+
+    // --- server groups (D46) ----------------------------------------------------------------------------
+    suspend fun groups(): List<GroupInfo> =
+        call { CoreJson.decodeFromString(ListSerializer(GroupInfo.serializer()), it.groupsJSON()) }.also { lastGroups = it }
+    @Volatile var lastGroups: List<GroupInfo> = emptyList(); private set
+    suspend fun saveGroup(g: Group): String =
+        call { it.saveGroupJSON(CoreJson.encodeToString(Group.serializer(), g)) }.also { changed() }
+    suspend fun deleteGroup(id: String) = call { it.deleteGroup(id) }.also { changed() }
+    suspend fun setActiveGroup(id: String) = call { it.setActiveGroup(id) }.also { changed() }
+    suspend fun shareGroup(id: String): String = call { it.shareGroup(id) }
+    /** The chain ID testSaved takes for a group. */
+    fun groupRef(id: String) = "group:$id"
     suspend fun import(text: String, dryRun: Boolean): ImportResult =
         call { CoreJson.decodeFromString(ImportResult.serializer(), it.importJSON(text, dryRun)) }
             .also { if (!dryRun) changed() }

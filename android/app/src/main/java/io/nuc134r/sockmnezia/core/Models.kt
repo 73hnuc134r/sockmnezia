@@ -16,6 +16,37 @@ val CoreJson = Json {
 object HopKind {
     const val AMNEZIA = "amnezia"
     const val SERVER = "server"
+    /** A saved server group (D46). */
+    const val GROUP = "group"
+}
+
+/** Group strategies (D46). */
+object GroupStrategy {
+    const val FASTEST = "fastest"
+    const val ANY = "any"
+}
+
+/** A group to save (no [id]: a new one). */
+@Serializable
+data class Group(
+    val id: String? = null,
+    val name: String = "",
+    val members: List<String> = emptyList(),
+    val strategy: String = GroupStrategy.FASTEST,
+)
+
+/** A saved group as the UI shows it. */
+@Serializable
+data class GroupInfo(
+    val id: String,
+    val name: String = "",
+    val strategy: String = GroupStrategy.FASTEST,
+    val members: List<HopInfo> = emptyList(),
+    val active: Boolean = false,
+    @SerialName("used_in") val usedIn: List<String> = emptyList(),
+    val last: TestResult? = null,
+) {
+    fun toGroup() = Group(id, name, members.mapNotNull { it.server }, strategy)
 }
 
 @Serializable
@@ -60,6 +91,8 @@ data class Status(
     @SerialName("chain_id") val chainId: String? = null,
     /** The single server selected instead of a chain. */
     @SerialName("server_id") val serverId: String? = null,
+    /** The group selected on its own (D46). */
+    @SerialName("group_id") val groupId: String? = null,
     @SerialName("chain_name") val chainName: String? = null,
     val hops: List<HopInfo> = emptyList(),
     /** 1-based position of Amnezia in the active chain, 0 when the chain has no Amnezia hop. */
@@ -260,11 +293,13 @@ data class ImportResult(
     @SerialName("new_servers") val newServers: List<String> = emptyList(),
     @SerialName("known_servers") val knownServers: List<String> = emptyList(),
     @SerialName("needs_amnezia") val needsAmnezia: Boolean = false,
+    val groups: List<String> = emptyList(),
+    @SerialName("known_groups") val knownGroups: List<String> = emptyList(),
 )
 
 /** One hop of a saved chain, as stored: Amnezia, or an own server by ID. */
 @Serializable
-data class ChainHop(val kind: String, val server: String? = null)
+data class ChainHop(val kind: String, val server: String? = null, val group: String? = null)
 
 /** A chain to save (no [id]: a new one). */
 @Serializable
@@ -282,8 +317,13 @@ data class HopInfo(
     val security: String = "",
     val port: Int = 0,
     val missing: Boolean = false,
+    /** Group ID, its strategy and members (kind GROUP, D46). */
+    val group: String? = null,
+    val strategy: String = "",
+    val members: List<HopInfo> = emptyList(),
 ) {
     val isAmnezia: Boolean get() = kind == HopKind.AMNEZIA
+    val isGroup: Boolean get() = kind == HopKind.GROUP
     /** "vless · tcp/reality" for servers, the location code for Amnezia. */
     val detail: String
         get() = if (isAmnezia) country.uppercase()
@@ -303,7 +343,7 @@ data class ChainInfo(
     /** The name is the hop names, kept current (the user left it empty). */
     @SerialName("auto_name") val autoName: Boolean = false,
 ) {
-    fun toChain() = Chain(id, name, hops.map { ChainHop(it.kind, it.server) })
+    fun toChain() = Chain(id, name, hops.map { ChainHop(it.kind, it.server, it.group) })
 }
 
 @Serializable

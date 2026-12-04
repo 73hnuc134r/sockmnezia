@@ -80,6 +80,7 @@ import io.nuc134r.sockmnezia.core.ChainInfo
 import io.nuc134r.sockmnezia.core.Core
 import io.nuc134r.sockmnezia.core.CoreError
 import io.nuc134r.sockmnezia.core.OwnServer
+import io.nuc134r.sockmnezia.core.GroupInfo
 import io.nuc134r.sockmnezia.core.TestResult
 import io.nuc134r.sockmnezia.ui.screens.AddServerDialog
 import io.nuc134r.sockmnezia.ui.screens.PickedHop
@@ -140,6 +141,9 @@ fun SelectScreen(nav: NavController, pickHop: String? = null) {
     var deleteServer by remember { mutableStateOf<OwnServer?>(null) }
     var shareChain by remember { mutableStateOf<ChainInfo?>(null) }
     var shareServer by remember { mutableStateOf<OwnServer?>(null) }
+    var groups by remember { mutableStateOf(Core.lastGroups) }
+    var deleteGroup by remember { mutableStateOf<GroupInfo?>(null) }
+    var shareGroup by remember { mutableStateOf<GroupInfo?>(null) }
     var shareAll by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
     var sort by remember { mutableStateOf(prefs.listSort) }
@@ -149,6 +153,7 @@ fun SelectScreen(nav: NavController, pickHop: String? = null) {
     LaunchedEffect(revision, reload) {
         runCatching { chains = Core.chains() }
         runCatching { servers = Core.ownServers() }
+        runCatching { groups = Core.groups() }
     }
     /** Runs one test, at most once at a time per row. The row stops showing "testing" after [TestUiTimeoutMs] even
      * if the core is still busy, so a stuck test can never block the row or Test all. */
@@ -162,6 +167,7 @@ fun SelectScreen(nav: NavController, pickHop: String? = null) {
     }
     fun testChain(c: ChainInfo) = scope.launch { test("c:${c.id}") { Core.testSaved(chainId = c.id) } }
     fun testServer(s: OwnServer) = scope.launch { test("s:${s.id}") { Core.testSaved(serverId = s.id) } }
+    fun testGroup(g: GroupInfo) = scope.launch { test("g:${g.id}") { Core.testSaved(chainId = Core.groupRef(g.id)) } }
     fun testAll() = scope.launch {
         if (testingAll) return@launch
         testingAll = true
@@ -176,6 +182,8 @@ fun SelectScreen(nav: NavController, pickHop: String? = null) {
         val jobs = (if (picking) emptyList() else chains).map { c ->
             (c.hops.firstOrNull()?.let { h -> if (h.isAmnezia) "amnezia" else addrOf[h.server] } ?: "") to
                 suspend { test("c:${c.id}") { Core.testSaved(chainId = c.id) } }
+        } + groups.map { g ->
+            (addrOf[g.members.firstOrNull()?.server] ?: "") to suspend { test("g:${g.id}") { Core.testSaved(chainId = Core.groupRef(g.id)) } }
         } + servers.map { s -> s.address to suspend { test("s:${s.id}") { Core.testSaved(serverId = s.id) } } }
         val sem = Semaphore(TestConcurrency)
         interleave(jobs.groupBy({ it.first }, { it.second }).values.toList())
@@ -234,6 +242,48 @@ fun SelectScreen(nav: NavController, pickHop: String? = null) {
                                     details = { ChainPath(c, hostCountryOf, onPrimary = c.active, modifier = it) },
                                     pill = { PingPill(c.last, running["c:${c.id}"] == true, onPrimary = c.active) { testChain(c) } },
                                     warning = if (c.error != null) stringResource(R.string.chain_cannot_run) else null,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (groups.isNotEmpty()) {
+            item(key = "groups") {
+                Island(Modifier.animateItem(), title = stringResource(R.string.selector_groups), trailing = {
+                    Text("${groups.size}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }) {
+                    groups.forEachIndexed { i, g ->
+                        androidx.compose.runtime.key(g.id) {
+                            val selected = !picking && g.active
+                            SwipeRow(groupShape(i, groups.size), onTest = { testGroup(g) }, onDelete = { deleteGroup = g }) {
+                                ListRow(
+                                    i, groups.size, selected = selected, title = g.name,
+                                    onClick = {
+                                        if (picking) {
+                                            pick("group:${g.id}")
+                                        } else {
+                                            scope.act(ctx, snackbar) { Core.setActiveGroup(g.id) }
+                                            onDone()
+                                        }
+                                    },
+                                    menu = listOf(
+                                        MenuAction(labelEdit) { nav.navigate(Routes.group(g.id)) },
+                                        MenuAction(labelShare) { shareGroup = g },
+                                        MenuAction(labelDelete) { deleteGroup = g },
+                                    ),
+                                    details = { m ->
+                                        Column(m, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            GroupTags(g.members.size, g.strategy, onPrimary = selected)
+                                            Text(
+                                                g.members.joinToString(" · ") { it.name }, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    },
+                                    pill = { PingPill(g.last, running["g:${g.id}"] == true, onPrimary = selected) { testGroup(g) } },
                                 )
                             }
                         }
@@ -326,6 +376,9 @@ fun SelectScreen(nav: NavController, pickHop: String? = null) {
                 if (!picking) DropdownMenuItem(text = { Text(stringResource(R.string.chain_new)) }, onClick = {
                     addMenu = false; nav.navigate(Routes.chain(Routes.NEW))
                 })
+                if (!picking && servers.size >= 2) DropdownMenuItem(text = { Text(stringResource(R.string.group_new)) }, onClick = {
+                    addMenu = false; nav.navigate(Routes.group(Routes.NEW))
+                })
                 DropdownMenuItem(text = { Text(stringResource(R.string.add_server)) }, onClick = {
                     addMenu = false; nav.navigate(Routes.server(Routes.NEW))
                 })
@@ -350,6 +403,12 @@ fun SelectScreen(nav: NavController, pickHop: String? = null) {
         ChainShareSheet(c.id, c.name, withAmnezia = c.hops.any { it.isAmnezia }, onDismiss = { shareChain = null })
     }
     shareServer?.let { s -> ServerShareSheet(s.id, s.name, onDismiss = { shareServer = null }) }
+    shareGroup?.let { g -> GroupShareSheet(g.id, g.name, onDismiss = { shareGroup = null }) }
+    deleteGroup?.let { g ->
+        ConfirmDelete(stringResource(R.string.group_delete_q, g.name), onDismiss = { deleteGroup = null }) {
+            scope.act(ctx, snackbar) { Core.deleteGroup(g.id) }
+        }
+    }
     if (adding) AddServerDialog(onDismiss = { adding = false }, onAdded = { adding = false })
     if (shareAll) AllShareSheet(onDismiss = { shareAll = false })
 }

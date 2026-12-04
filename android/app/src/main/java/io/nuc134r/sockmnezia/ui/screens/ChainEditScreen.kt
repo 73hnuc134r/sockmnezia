@@ -114,11 +114,15 @@ fun ChainEditScreen(nav: NavController, id: String) {
     var name by rememberSaveable { mutableStateOf("") }
     var hops by rememberSaveable(stateSaver = HopListSaver) { mutableStateOf(emptyList<ChainHop>()) }
     var servers by remember { mutableStateOf(Core.lastServers) }
+    var groups by remember { mutableStateOf(Core.lastGroups) }
     var error by remember { mutableStateOf<CoreError?>(null) }
     var deleting by remember { mutableStateOf(false) }
     var sharing by remember { mutableStateOf(false) }
 
-    LaunchedEffect(revision) { runCatching { servers = Core.ownServers() } }
+    LaunchedEffect(revision) {
+        runCatching { servers = Core.ownServers() }
+        runCatching { groups = Core.groups() }
+    }
     LaunchedEffect(id) {
         if (!loaded) {
             runCatching { Core.chains().firstOrNull { it.id == id } }.getOrNull()?.let { c ->
@@ -142,7 +146,10 @@ fun ChainEditScreen(nav: NavController, id: String) {
     }
 
     fun info(h: ChainHop): HopInfo =
-        if (h.kind == HopKind.AMNEZIA) {
+        if (h.kind == HopKind.GROUP) {
+            val g = groups.firstOrNull { it.id == h.group }
+            HopInfo(kind = HopKind.GROUP, group = h.group, name = g?.name.orEmpty(), strategy = g?.strategy.orEmpty(), members = g?.members.orEmpty(), missing = g == null)
+        } else if (h.kind == HopKind.AMNEZIA) {
             HopInfo(kind = HopKind.AMNEZIA, name = status.countryName.ifBlank { "Amnezia" }, country = status.country)
         } else {
             val s = servers.firstOrNull { it.id == h.server }
@@ -366,11 +373,16 @@ private const val MaxHops = 5
 /** Key of the hop the picker screen returns: "amnezia" or "server:<id>". */
 const val PickedHop = "picked_hop"
 
-fun encodeHop(h: ChainHop): String = if (h.kind == HopKind.AMNEZIA) "amnezia" else "server:${h.server}"
+fun encodeHop(h: ChainHop): String = when (h.kind) {
+    HopKind.AMNEZIA -> "amnezia"
+    HopKind.GROUP -> "group:${h.group}"
+    else -> "server:${h.server}"
+}
 
 fun decodeHop(v: String): ChainHop? = when {
     v == "amnezia" -> ChainHop(HopKind.AMNEZIA)
     v.startsWith("server:") -> ChainHop(HopKind.SERVER, v.removePrefix("server:"))
+    v.startsWith("group:") -> ChainHop(HopKind.GROUP, group = v.removePrefix("group:"))
     else -> null
 }
 

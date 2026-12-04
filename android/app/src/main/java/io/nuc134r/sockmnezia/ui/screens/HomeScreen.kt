@@ -130,8 +130,12 @@ fun HomeScreen(nav: NavController) {
         }
 
         // The active chain (or single server): name, then the hops with country, ping and pills.
-        Section(stringResource(if (status.serverId != null) R.string.active_server else R.string.active_chain)) {
-            if (status.chainId == null && status.serverId == null) {
+        Section(stringResource(when {
+            status.groupId != null -> R.string.active_group
+            status.serverId != null -> R.string.active_server
+            else -> R.string.active_chain
+        })) {
+            if (status.chainId == null && status.serverId == null && status.groupId == null) {
                 Hint(stringResource(R.string.chain_none))
                 FilledTonalButton(onClick = { nav.navigate(Routes.chain(Routes.NEW)) }) { Text(stringResource(R.string.chain_new)) }
             } else {
@@ -153,6 +157,9 @@ fun HomeScreen(nav: NavController) {
                     }
                     status.serverId?.let { id ->
                         FilledTonalButton(onClick = { nav.navigate(Routes.server(id)) }) { Text(stringResource(R.string.chain_edit)) }
+                    }
+                    status.groupId?.let { id ->
+                        FilledTonalButton(onClick = { nav.navigate(Routes.group(id)) }) { Text(stringResource(R.string.chain_edit)) }
                     }
                 }
             }

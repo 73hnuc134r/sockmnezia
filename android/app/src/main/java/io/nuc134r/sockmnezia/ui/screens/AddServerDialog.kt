@@ -80,6 +80,8 @@ fun AddServerDialog(onDismiss: () -> Unit, onAdded: (String?) -> Unit) {
                     if (p.chains.size == 1 && p.hops > 0) Text(stringResource(R.string.import_hops, p.hops))
                     if (p.chains.size > 1) Text(stringResource(R.string.import_chains, p.chains.joinToString(", ")))
                     if (p.knownChains.isNotEmpty()) Text(stringResource(R.string.import_known, p.knownChains.joinToString(", ")))
+                    if (p.groups.isNotEmpty()) Text(stringResource(R.string.import_groups, p.groups.joinToString(", ")))
+                    if (p.knownGroups.isNotEmpty()) Text(stringResource(R.string.import_known, p.knownGroups.joinToString(", ")))
                     if (p.newServers.isNotEmpty()) Text(stringResource(R.string.import_new, p.newServers.joinToString(", ")))
                     if (p.knownServers.isNotEmpty()) Text(stringResource(R.string.import_known, p.knownServers.joinToString(", ")))
                     if (p.needsAmnezia) Hint(stringResource(R.string.import_needs_amnezia), warn = true)

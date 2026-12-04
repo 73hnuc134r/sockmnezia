@@ -30,7 +30,7 @@
   const initial = store.chains.find((c) => c.id === id);
   if (initial) {
     name = initial.auto_name ? "" : initial.name;
-    hops = (initial.hops ?? []).map((h) => ({ kind: h.kind, server: h.server ?? "" }));
+    hops = (initial.hops ?? []).map((h) => ({ kind: h.kind, server: h.server ?? "", group: h.group ?? "" }));
   }
 
   $effect(() => {
@@ -43,6 +43,10 @@
   const amneziaReady = $derived(!!st?.has_key && !!st?.has_gateway_key);
 
   function info(h: engine.ChainHop): engine.HopInfo {
+    if (h.kind === "group") {
+      const g = store.groups.find((x) => x.id === h.group);
+      return { kind: "group", group: h.group, name: g?.name ?? "", strategy: g?.strategy ?? "", members: g?.members ?? [], missing: !g } as engine.HopInfo;
+    }
     if (h.kind === "amnezia") return { kind: "amnezia", name: st?.country_name || "Amnezia", country: st?.country ?? "", protocol: "", network: "", security: "" } as engine.HopInfo;
     const s = store.servers.find((x) => x.id === h.server);
     return { kind: "server", server: h.server, name: s?.name ?? "", protocol: s?.protocol ?? "", network: s?.network ?? "", security: s?.security ?? "", port: s?.port ?? 0, missing: !s } as engine.HopInfo;
@@ -93,7 +97,7 @@
   <div class="hint">{t("d_chain_editor_hint")}</div>
   <div class="hops">
     <div class="end"><span class="enddot"></span>{t("d_this_pc")}</div>
-    {#each hops as h, i (`${h.kind}:${h.server}:${i}`)}
+    {#each hops as h, i (`${h.kind}:${h.server}:${h.group}:${i}`)}
       {@const hi = info(h)}
       <div class="hop" class:over={dragOver === i && dragFrom !== null && dragFrom !== i} class:dragging={dragFrom === i}
         draggable="true" role="listitem"
@@ -106,7 +110,8 @@
         <span class="dot" class:amz={hi.kind === "amnezia"}>{hi.kind === "amnezia" ? "A" : i + 1}</span>
         <span class="grow info">
           <span class="ellipsis" class:warnc={hi.missing}>{hi.missing ? t("hop_missing") : hi.name}</span>
-          {#if hi.kind === "amnezia"}<span><Tag text="Amnezia" tone="blue" />{#if hi.country}&nbsp;<span class="cc">{hi.country.toUpperCase()}</span>{/if}</span>
+          {#if hi.kind === "group"}<span class="tags"><Tag text={t("d_group_size", hi.members?.length ?? 0)} tone="blue" /><Tag text={t(hi.strategy === "any" ? "group_any" : "group_fastest")} /></span>
+          {:else if hi.kind === "amnezia"}<span><Tag text="Amnezia" tone="blue" />{#if hi.country}&nbsp;<span class="cc">{hi.country.toUpperCase()}</span>{/if}</span>
           {:else if !hi.missing}<ServerTags protocol={hi.protocol} security={hi.security} network={hi.network} port={hi.port ?? 0} />{/if}
         </span>
         <span class="moves">
@@ -129,6 +134,11 @@
           <Tag text="Amnezia" tone="blue" /><span class="grow ellipsis">{t("amnezia")}</span>
           {#if hasAmnezia}<span class="dim note">{t("hop_amnezia_used")}</span>{:else if !amneziaReady}<span class="dim note">{t("hop_amnezia_not_set_up")}</span>{/if}
         </button>
+        {#each [...store.groups].sort((a, b) => a.name.localeCompare(b.name)) as g (g.id)}
+          <button onclick={() => add({ kind: "group", server: "", group: g.id })}>
+            <Tag text={t("title_group")} tone="blue" /><span class="grow ellipsis">{g.name}</span><span class="dim note">{t("d_group_size", g.members?.length ?? 0)}</span>
+          </button>
+        {/each}
         {#each [...store.servers].sort((a, b) => a.name.localeCompare(b.name)) as s (s.id)}
           <button onclick={() => add({ kind: "server", server: s.id })}>
             <span class="grow ellipsis">{s.name}</span><ServerTags protocol={s.protocol} security={s.security} network={s.network} port={s.port} />
@@ -159,6 +169,7 @@
   .dot { width: 24px; height: 24px; flex: none; border-radius: 50%; display: grid; place-items: center; font: 600 11px/1 var(--ui); background: var(--secondary-c); color: var(--on-secondary-c); }
   .dot.amz { background: var(--tertiary-c); color: var(--on-tertiary-c); }
   .info { display: grid; gap: 2px; min-width: 0; }
+  .tags { display: inline-flex; gap: 4px; }
   .moves { display: flex; }
   .indent { padding-left: 58px; }
   .pickwrap { position: relative; }

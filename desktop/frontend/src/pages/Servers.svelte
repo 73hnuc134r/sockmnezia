@@ -10,18 +10,20 @@
   import ServerTags from "../components/ServerTags.svelte";
   import ServerEditor from "../components/ServerEditor.svelte";
   import ChainEditor from "../components/ChainEditor.svelte";
+  import GroupEditor from "../components/GroupEditor.svelte";
+  import Tag from "../components/Tag.svelte";
   import ShareDialog from "../components/ShareDialog.svelte";
   import Modal from "../components/Modal.svelte";
 
   // Servers & chains: a Chains island, then one island per host with its servers (like the Android list); the
   // selected row's editor on the right. Click selects, double-click connects through it.
-  let selKind = $state<"server" | "chain">("server");
+  let selKind = $state<"server" | "chain" | "group">("server");
   let selected = $state<string | null>(null); // id, or "" for a new item
   let filter = $state("");
   let sort = $state<"name" | "ping">("name");
   let addOpen = $state(false);
-  let sharing = $state<{ kind: "server" | "chain"; id: string; name: string; withAmnezia: boolean } | null>(null);
-  let deleting = $state<{ kind: "server" | "chain"; id: string; name: string } | null>(null);
+  let sharing = $state<{ kind: "server" | "chain" | "group"; id: string; name: string; withAmnezia: boolean } | null>(null);
+  let deleting = $state<{ kind: "server" | "chain" | "group"; id: string; name: string } | null>(null);
   let pasteOpen = $state(false);
   let sharingAll = $state(false);
   let pasteText = $state("");
@@ -56,7 +58,7 @@
   const selServer = $derived(selKind === "server" && selected ? store.servers.find((s) => s.id === selected) : undefined);
   const amneziaReady = $derived(!!st?.has_key && !!st?.has_gateway_key);
 
-  function pick(kind: "server" | "chain", id: string) {
+  function pick(kind: "server" | "chain" | "group", id: string) {
     selKind = kind;
     selected = id;
   }
@@ -75,6 +77,9 @@
   async function connectChain(id: string) {
     await store.act(() => Core.SetActiveChain(id));
   }
+  async function connectGroup(id: string) {
+    await store.act(() => Core.SetActiveGroup(id));
+  }
 
   // Interleaved by entry host, so tests running at once go to different servers: several TLS handshakes to one
   // server name in a burst can make DPI freeze it (D45; the core also gives each host one test at a time).
@@ -85,6 +90,7 @@
         const h = c.hops?.[0];
         return { host: h?.kind === "amnezia" ? "amnezia" : addr(h?.server), chain: c.id, server: "" };
       }),
+      ...store.groups.map((g) => ({ host: addr(g.members?.[0]?.server), chain: `group:${g.id}`, server: "" })),
       ...servers.map((s) => ({ host: s.address ?? "", chain: "", server: s.id })),
     ];
     const byHost = new Map<string, { chain: string; server: string }[]>();
@@ -98,7 +104,8 @@
   async function confirmDelete() {
     const d = deleting!;
     deleting = null;
-    const ok = await store.act(() => (d.kind === "server" ? Core.RemoveServer(d.id) : Core.DeleteChain(d.id)).then(() => true));
+    const ok = await store.act(() =>
+      (d.kind === "server" ? Core.RemoveServer(d.id) : d.kind === "group" ? Core.DeleteGroup(d.id) : Core.DeleteChain(d.id)).then(() => true));
     if (ok && selected === d.id) selected = null;
   }
 
@@ -157,6 +164,26 @@
       {#if !store.servers.length}
         <section class="island"><div class="hint">{t("selector_no_servers")} {t("d_paste_hint")}</div></section>
       {/if}
+      {#if store.groups.length}
+        <section class="island">
+          <div class="row nowrap"><span class="cap grow">{t("selector_groups")}</span><span class="dim small">{store.groups.length}</span></div>
+          <div class="rows">
+            {#each store.groups as g (g.id)}
+              {@const on = st?.group_id === g.id}
+              <button class="li" class:active={on} class:sel={selKind === "group" && selected === g.id}
+                onclick={() => pick("group", g.id)} ondblclick={() => connectGroup(g.id)}>
+                <span class="grow txt">
+                  <span class="row nowrap">{#if on}<Icon name="check" size={16} />{/if}<span class="ellipsis nm">{g.name}</span></span>
+                  <span class="sub"><Tag text={t("d_group_size", g.members?.length ?? 0)} tone="blue" /><Tag text={t(g.strategy === "any" ? "group_any" : "group_fastest")} />
+                    <span class="dim ellipsis">{(g.members ?? []).map((m) => m.name).join(" · ")}</span></span>
+                </span>
+                <Ping cc={g.last && !g.last.error ? (g.last.country ?? "") : ""} ms={g.last?.ms ?? 0} error={g.last?.error ?? ""} testing={!!store.testing[`c:group:${g.id}`]} title={g.last?.ip ?? ""} />
+              </button>
+            {/each}
+          </div>
+        </section>
+      {/if}
+
       {#each groups as [host, rows] (host)}
         <section class="island">
           <div class="row nowrap hosthead">
@@ -202,6 +229,7 @@
             <div class="scrim" onclick={() => (addOpen = false)}></div>
             <div class="menu up">
               <button onclick={() => { addOpen = false; pick("server", ""); }}><Icon name="edit" />{t("d_new_server")}</button>
+              {#if store.servers.length >= 2}<button onclick={() => { addOpen = false; pick("group", ""); }}><Icon name="servers" />{t("group_new")}</button>{/if}
               <button onclick={importClipboard}><Icon name="import" />{t("import_clipboard")}</button>
               <button onclick={() => { addOpen = false; pasteText = ""; pasteOpen = true; }}><Icon name="link" />{t("import_links")}</button>
             </div>
@@ -229,6 +257,14 @@
         {#key selected}
           <ServerEditor id={selected} onsaved={(id) => { store.toast(t("srv_saved")); selected = id; }} oncancel={selected ? undefined : () => (selected = null)} />
         {/key}
+      {:else if selKind === "group"}
+        {#key selected}
+          <GroupEditor id={selected}
+            onsaved={(id) => (selected = id)}
+            onshare={(g) => (sharing = { kind: "group", id: g.id, name: g.name, withAmnezia: false })}
+            ondelete={(g) => (deleting = { kind: "group", id: g.id, name: g.name })}
+            oncancel={() => (selected = null)} />
+        {/key}
       {:else}
         {#key selected}
           <ChainEditor id={selected}
@@ -245,7 +281,7 @@
 {#if sharing}<ShareDialog {...sharing} onclose={() => (sharing = null)} />{/if}
 {#if sharingAll}<ShareDialog kind="all" onclose={() => (sharingAll = false)} />{/if}
 {#if deleting}
-  <Modal title={deleting.kind === "server" ? t("delete_server_q", deleting.name) : t("chain_delete_q", deleting.name)} onclose={() => (deleting = null)}>
+  <Modal title={deleting.kind === "server" ? t("delete_server_q", deleting.name) : deleting.kind === "group" ? t("group_delete_q", deleting.name) : t("chain_delete_q", deleting.name)} onclose={() => (deleting = null)}>
     <div class="muted">{t("d_delete_text")}</div>
     {#snippet actions()}
       <button class="btn flat" onclick={() => (deleting = null)}>{t("cancel")}</button>

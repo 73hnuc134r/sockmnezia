@@ -14,6 +14,7 @@ class Store {
   status = $state<engine.Status | null>(null);
   servers = $state<engine.ServerView[]>([]);
   chains = $state<engine.ChainInfo[]>([]);
+  groups = $state<engine.GroupInfo[]>([]);
   info = $state<desk.Info | null>(null);
   desktop = $state<desk.DesktopState | null>(null);
   /** A newer desktop release, when the check found one. */
@@ -45,9 +46,10 @@ class Store {
   }
 
   async reload() {
-    const [s, c, st] = await Promise.all([Core.Servers(), Core.Chains(), Core.Status()]);
+    const [s, c, st, g] = await Promise.all([Core.Servers(), Core.Chains(), Core.Status(), Core.Groups()]);
     this.servers = s ?? [];
     this.chains = c ?? [];
+    this.groups = g ?? [];
     this.#onStatus(st);
   }
 
