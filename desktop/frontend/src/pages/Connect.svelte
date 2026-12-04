@@ -12,53 +12,15 @@
   import Spark from "../components/Spark.svelte";
 
   const st = $derived(store.status);
-  let busy = $state(false);
   let settings = $state<engine.Settings | null>(null);
   let showPass = $state(false);
 
-  // The exit test belongs to one selection: it is cleared when the chain or server changes or the proxy stops,
-  // so an old result never shows next to a new selection.
-  type Probe = { state: "idle" | "testing" | "failed"; key: string } | { state: "done"; key: string; ip: string; ms: number; country: string; exit_is_entry: boolean };
-  let probe = $state<Probe>({ state: "idle", key: "" });
-  const key = $derived(`${st?.chain_id ?? ""}/${st?.server_id ?? ""}/${st?.running ? st.started_at : "off"}`);
-  $effect(() => {
-    if (probe.key !== key) probe = { state: "idle", key };
-  });
+  const probe = $derived(store.probe);
 
   $effect(() => {
     void store.chains; // reload with the lists
     Core.Settings().then((s) => (settings = s));
   });
-
-  async function test() {
-    if (!st?.running) return;
-    const k = key;
-    probe = { state: "testing", key: k };
-    try {
-      const r = await Core.TestChain();
-      if (probe.key === k) probe = { state: "done", key: k, ...r };
-    } catch (e) {
-      if (probe.key === k) probe = { state: "failed", key: k };
-      store.toast(errorText(e), true);
-    }
-  }
-
-  async function toggle() {
-    busy = true;
-    try {
-      if (st?.running) await Core.Stop();
-      else {
-        await Core.Start();
-        await store.reload();
-        void test();
-      }
-    } catch (e) {
-      store.toast(errorText(e), true);
-    } finally {
-      busy = false;
-      await store.reload();
-    }
-  }
 
   const title = $derived(st?.server_id ? (store.servers.find((s) => s.id === st.server_id)?.name ?? "") : (st?.chain_name ?? ""));
   const socks = $derived(settings ? `socks5://${settings.inbound.user}:${showPass ? settings.inbound.pass : "••••••••"}@${settings.inbound.listen}:${settings.inbound.socks_port}` : "");
@@ -69,16 +31,8 @@
 
   const sys = $derived(store.desktop?.sys_proxy);
   const mode = $derived(st?.mode === "vpn" ? "tun" : (st?.system_proxy ?? ""));
-  let modeBusy = $state(false);
   let dnsWarning = $state(false);
   Desktop.TUNDNSWarning().then((w) => (dnsWarning = w));
-  async function setMode(v: string) {
-    modeBusy = true; // switching to or from TUN restarts the proxy (and may ask for administrator rights)
-    await store.act(() => Core.SetConnectionMode(v));
-    modeBusy = false;
-    await store.reload();
-  }
-
   // Uptime, refreshed with the status (every second).
   const uptime = $derived(st?.running && st.started_at ? duration(Date.now() - new Date(st.started_at).getTime()) : "");
 
@@ -141,46 +95,13 @@
         <div class="tile"><span class="tl">{t("d_session")}</span><b>{st?.running ? bytes(st.up + st.down) : "—"}</b><span class="tl">{uptime ? t("d_running_for", uptime) : ""}</span></div>
       </div>
     </section>
-    <div class="bar">
-      <button class="status" class:on={st?.running && probe.state === "done"} class:bad={probe.state === "failed"}
-        disabled={!st?.running || probe.state === "testing"} onclick={test} title={t("d_click_to_check")}>
-        <span class="led" class:lit={st?.running}></span>
-      <span class="lines">
-        {#if !st?.running}
-          <span class="sl">{t("d_not_running")}</span>
-          <span class="sub">{t("d_start_hint")}</span>
-        {:else if probe.state === "done"}
-          <span class="sl">{t("conn_connected")} · {t("conn_ping", probe.ms)}{#if uptime} · {uptime}{/if}</span>
-          <span class="sub">{#if probe.country}<span class="cc">{probe.country.toUpperCase()}</span>{countryName(probe.country)} ·{/if} <span class="selectable">{probe.ip}</span></span>
-        {:else if probe.state === "testing"}
-          <span class="sl">{t("d_running")}</span><span class="sub">{t("conn_testing")}</span>
-        {:else if probe.state === "failed"}
-          <span class="sl">{t("conn_failed")}</span><span class="sub">{t("d_click_to_check")}</span>
-        {:else}
-          <span class="sl">{t("d_running")}{#if uptime} · {uptime}{/if}</span><span class="sub">{t("d_click_to_check")}</span>
-        {/if}
-      </span>
-      {#if st?.running}<span class="refresh"><Icon name="refresh" size={18} /></span>{/if}
-      </button>
-      <button class="fab" onclick={() => (store.page = "servers")}><Icon name="swap" size={20} />{t("chain_switch")}</button>
-      <button class="fab p" disabled={busy || (!st?.running && !!st?.chain_error)} onclick={toggle}>
-        <Icon name={st?.running ? "stop" : "play"} size={18} />{st?.running ? t("action_stop") : t("action_start")}
-      </button>
-    </div>
    </div>
    <div class="right">
 
     <section class="island">
       <span class="cap">{t("d_how_apps")}</span>
-      {#if modeBusy}<div class="hint">{t("d_mode_waiting")}</div>{/if}
-      <div class="radios">
-        {#each [["", "d_mode_off"], ["system", "d_mode_system"], ["tun", "d_mode_tun"]] as [v, label]}
-          <label class="radio" class:on={mode === v} class:disabled={modeBusy}>
-            <input type="radio" name="mode" checked={mode === v} disabled={modeBusy} onchange={() => setMode(v)} />
-            <span>{t(label)}</span>
-          </label>
-        {/each}
-      </div>
+      <b>{t(mode === "tun" ? "d_mode_tun" : mode === "system" ? "d_mode_system" : "d_mode_off")}</b>
+      {#if store.modeBusy}<div class="hint">{t("d_mode_waiting")}</div>{/if}
       {#if st}
         <div class="modeinfo">
           <div class="hint">{t(mode === "tun" ? "d_mode_tun_hint" : mode === "system" ? "d_mode_system_hint" : "d_mode_off_hint")}</div>
@@ -230,7 +151,7 @@
 <style>
   .page { display: flex; flex-direction: column; gap: 20px; min-height: 100%; }
   .banner { background: var(--secondary-c); color: var(--on-secondary-c); border-radius: 16px; padding: 8px 8px 8px 16px; }
-  /* Two columns: the chain with the action bar under it, then mode and local proxy. */
+  /* Two columns: the chain, then mode and local proxy. */
   .grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; flex: 1; align-items: start; }
   .left { display: flex; flex-direction: column; align-self: stretch; }
   .left > .chain { flex: 1; }
@@ -248,25 +169,6 @@
   .tile { background: var(--s); border-radius: 16px; padding: 10px 14px; display: grid; gap: 2px; min-width: 0; }
   .tile b { font-size: 18px; font-weight: 500; font-variant-numeric: tabular-nums; }
   .tl { font-size: 12px; color: var(--muted); }
-  .radios { display: grid; gap: 4px; }
-  .radio { display: flex; gap: 12px; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 12px; cursor: pointer; }
-  .radio:hover { background: var(--state); }
-  .radio.on { background: var(--secondary-c); color: var(--on-secondary-c); font-weight: 500; }
-  .radio.disabled { opacity: 0.5; cursor: default; }
   .modeinfo { display: grid; gap: 6px; }
   .kv { display: flex; justify-content: space-between; gap: 12px; }
-  .bar { position: sticky; bottom: 0; display: flex; gap: 12px; align-items: center; padding: 14px 0 20px; background: var(--surface); z-index: 5; }
-  .status { flex: 1; height: 56px; border: 0; border-radius: 16px; background: var(--s-high); color: var(--ink); display: flex; gap: 10px; align-items: center; padding: 0 18px;
-    cursor: pointer; min-width: 0; white-space: nowrap; overflow: hidden; }
-  .status:hover:not(:disabled) { box-shadow: inset 0 0 0 100px var(--state); }
-  .status:disabled { cursor: default; }
-  .status.on { background: var(--primary-c); color: var(--on-primary-c); }
-  .status.bad { background: var(--error-c); color: var(--on-error-c); }
-  /* Two lines: state (and ping, uptime) over the exit or a hint; the check icon at the right end. */
-  .lines { flex: 1; min-width: 0; display: grid; gap: 2px; text-align: left; }
-  .sl { font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
-  .sub { display: flex; gap: 6px; align-items: center; opacity: 0.85; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
-  .refresh { display: grid; place-items: center; flex: none; }
-  .led { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--outline); flex: none; }
-  .led.lit { background: var(--primary); border-color: var(--primary); }
 </style>

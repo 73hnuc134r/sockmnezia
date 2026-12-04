@@ -380,7 +380,7 @@ D = {
  "d_chain_editor_hint": ("Traffic goes from top to bottom: each hop is reached through the one above it. The last hop is the exit: sites see its address. Drag hops to reorder.", "Трафик идёт сверху вниз: к каждому звену подключаемся через звено выше. Последнее звено — выход: сайты видят его адрес. Перетаскивайте звенья, чтобы изменить порядок."),
  "d_drag": ("Drag to reorder", "Перетащите, чтобы изменить порядок"),
  "d_more": ("More…", "Ещё…"), "d_mode": ("System proxy", "Системный прокси"),
- "d_mode_off": ("Off", "Выключен"), "d_mode_system": ("System proxy", "Системный прокси"),
+ "d_mode_off": ("SOCKS5", "SOCKS5"), "d_mode_system": ("System proxy", "Системный прокси"),
  "d_mode_off_hint": ("Apps use the proxy only if you set them up (SOCKS or HTTP, with the password).", "Приложения используют прокси, только если вы их настроили (SOCKS или HTTP, с паролем)."),
  "d_mode_system_hint": ("Windows / GNOME / KDE send web traffic to an HTTP port on 127.0.0.1. The system can't store a password, so this port has none while the mode is on.", "Windows / GNOME / KDE отправляют веб-трафик на HTTP-порт на 127.0.0.1. Система не умеет хранить пароль, поэтому у этого порта его нет, пока режим включён."),
  "d_mode_warning": ("Any program on this computer, from any user account, can use the system-proxy port while it is on.", "Пока режим включён, порт системного прокси может использовать любая программа на этом компьютере, от любой учётной записи."),

@@ -376,9 +376,14 @@ func TestVPNMode(t *testing.T) {
 		t.Fatal(d)
 	}
 	rules := m["routing"].(map[string]any)["rules"].([]any)
-	r := rules[len(routing.Locked())].(map[string]any)
-	if r["outboundTag"] != TagDNSOut || r["port"] != "53" || r["inboundTag"].([]any)[0] != TagTunIn {
-		t.Fatalf("dns rule not right after the locked rules: %v", rules)
+	// The DNS rule comes first: the desktop's resolver address is private (inside the tun's gateway range), and
+	// the locked private-address block would drop every query to it.
+	r := rules[0].(map[string]any)
+	if r["outboundTag"] != TagDNSOut || r["port"] != "53" || r["network"] != "udp" || r["inboundTag"].([]any)[0] != TagTunIn {
+		t.Fatalf("dns rule not first: %v", rules)
+	}
+	if rules[1].(map[string]any)["ruleTag"] != routing.Locked()[0].ID {
+		t.Fatalf("locked rules not right after the dns rule: %v", rules)
 	}
 	if tags(outs(m)) != "hop1,direct,block,dns-out" {
 		t.Fatal(tags(outs(m)))
@@ -429,6 +434,16 @@ func TestAuditVPN(t *testing.T) {
 		}),
 		"dns outbound in proxy mode": mutate(proxyOnly, func(m map[string]any) {
 			m["outbounds"] = append(m["outbounds"].([]any), map[string]any{"tag": TagDNSOut, "protocol": "dns"})
+		}),
+		"dns rule in proxy mode": mutate(proxyOnly, func(m map[string]any) {
+			rt := m["routing"].(map[string]any)
+			rt["rules"] = append([]any{dnsRule()}, rt["rules"].([]any)...)
+		}),
+		"dns rule widened": mutate(b, func(m map[string]any) {
+			m["routing"].(map[string]any)["rules"].([]any)[0].(map[string]any)["network"] = "tcp,udp"
+		}),
+		"dns rule to direct": mutate(b, func(m map[string]any) {
+			m["routing"].(map[string]any)["rules"].([]any)[0].(map[string]any)["outboundTag"] = TagDirect
 		}),
 		"local resolver":      mutate(b, func(m map[string]any) { m["dns"] = map[string]any{"servers": []any{"localhost"}} }),
 		"dns without servers": mutate(b, func(m map[string]any) { m["dns"] = map[string]any{} }),

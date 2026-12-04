@@ -6,6 +6,10 @@ using the app.
 
 ## 0.1.12
 
+- TUN mode works: names didn't resolve (the DNS server the app sets for the TUN was blocked by the rule against
+  local addresses), so apps reported no internet.
+- The action bar is on every page, across the whole width: connection status (click to check the exit), how apps
+  use the proxy, Switch and Start/Stop. The mode is chosen there; "Off" is now called "SOCKS5".
 - The app no longer freezes while TUN mode is being set up: the tray (icon and menu), Stop and Quit used to wait
   until the administrator prompt was answered and the TUN service started or gave up, a few minutes when it failed.
 - Windows: the installer closes a running copy itself (closing its window only hid it to the tray, so setup asked

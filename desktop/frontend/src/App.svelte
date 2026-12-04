@@ -4,6 +4,7 @@
   import { t } from "./lib/i18n";
   import Icon from "./components/Icon.svelte";
   import Toasts from "./components/Toasts.svelte";
+  import ActionBar from "./components/ActionBar.svelte";
   import ImportDialog from "./components/ImportDialog.svelte";
   import { Clipboard } from "@wailsio/runtime";
   import Connect from "./pages/Connect.svelte";
@@ -56,14 +57,17 @@
       </button>
     {/each}
   </nav>
-  <main class="main" class:fill={store.page === "servers"} class:flush={store.page === "connect"}>
-    {#if store.page === "connect"}<Connect />
-    {:else if store.page === "servers"}<Servers />
-    {:else if store.page === "stats"}<Stats />
-    {:else if store.page === "routing"}<Routing />
-    {:else if store.page === "logs"}<Logs />
-    {:else}<Settings />{/if}
-  </main>
+  <div class="area">
+    <main class="main" class:fill={store.page === "servers"}>
+      {#if store.page === "connect"}<Connect />
+      {:else if store.page === "servers"}<Servers />
+      {:else if store.page === "stats"}<Stats />
+      {:else if store.page === "routing"}<Routing />
+      {:else if store.page === "logs"}<Logs />
+      {:else}<Settings />{/if}
+    </main>
+    <ActionBar />
+  </div>
 </div>
 <Toasts />
 {#if store.importText !== null}
@@ -82,10 +86,10 @@
   .nav.on .lbl { font-weight: 600; }
   .led { position: absolute; top: 4px; right: 14px; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 2px var(--s); }
   .grow { flex: 1; }
-  .main { margin: 12px 12px 12px 0; background: var(--surface); border-radius: var(--r-island); padding: 28px 32px 20px; overflow: auto; min-width: 0; min-height: 0; }
+  /* The page area: the page scrolls, the action bar under it stays (every page, the full width). */
+  .area { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 12px; padding: 12px 12px 12px 0; min-width: 0; min-height: 0; height: 100vh; }
+  .main { background: var(--surface); border-radius: var(--r-island); padding: 28px 32px 20px; overflow: auto; min-width: 0; min-height: 0; }
   .main.fill { display: grid; }
-  /* Connect's action bar sticks to the bottom edge: no padding under it for content to show through. */
-  .main.flush { padding-bottom: 0; }
   /* Pages fade and rise in when opened instead of appearing at once (D43). */
   .main > :global(*) { animation: pagein 180ms cubic-bezier(0.2, 0, 0, 1); }
   @keyframes pagein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }

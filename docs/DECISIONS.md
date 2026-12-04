@@ -530,3 +530,16 @@ The new version is started by a detached shell after a 2 s pause, once the old o
 single-instance lock. If the proxy was running, a marker file makes the new version start it. The TUN service's
 own copy is not touched by the update: the TUN launcher reinstalls a service of another version when TUN next starts.
 
+
+## D49 · The VPN DNS rule comes before the locked rules (2026-12-04)
+
+The desktop TUN points the system resolver at 172.19.0.2, inside the tun's private gateway range. The locked
+private-address block was first, so it dropped every query: TUN mode had no name resolution at all ("no internet"
+for anything that looks up a name). The rule sending the tun's UDP port 53 to the DNS module now comes first. It is
+narrow (only the tun inbound, only UDP 53, only to `dns-out`), the DNS module answers from DoH through the chain and
+refuses other query types, so no packet reaches the private address asked. The audit accepts exactly this rule
+ahead of the locked ones, and only in VPN mode with the DNS module; BlockAll drops it with the module. On Android
+the announced resolvers are public addresses, so nothing changes there.
+
+The desktop action bar (status, mode, switch, start/stop) moved from Connect to the bottom of every page; "Off" in
+the mode selector is now "SOCKS5" (apps use the proxy only when set up for it).

@@ -7,6 +7,10 @@ import { errorText } from "./errors";
 
 const HISTORY = 60; // seconds of traffic kept for the sparklines
 
+export type Probe =
+  | { state: "idle" | "testing" | "failed"; key: string }
+  | { state: "done"; key: string; ip: string; ms: number; country: string; exit_is_entry: boolean };
+
 export type Page = "connect" | "servers" | "stats" | "routing" | "logs" | "settings";
 
 class Store {
@@ -25,6 +29,12 @@ class Store {
   toasts = $state<{ id: number; text: string; error: boolean }[]>([]);
   /** Shared text waiting for the import preview (Ctrl+V anywhere, "Import" actions). */
   importText = $state<string | null>(null);
+  /** The exit check of the running selection (the action bar; cleared when the selection changes or it stops). */
+  probe = $state<Probe>({ state: "idle", key: "" });
+  /** Switching to or from TUN restarts the proxy and may wait for the administrator prompt. */
+  modeBusy = $state(false);
+  /** Start or stop in progress. */
+  busy = $state(false);
   /** Saved chains/servers being tested ("c:<id>" / "s:<id>"). */
   testing = $state<Record<string, boolean>>({});
 
@@ -65,6 +75,50 @@ class Store {
       this.upRate = [];
     }
     this.#last = s.running ? { up: s.up, down: s.down, t: now } : null;
+  }
+
+  /** What the exit check belongs to: the selection and this run of the proxy. */
+  probeKey(): string {
+    const st = this.status;
+    return `${st?.chain_id ?? ""}/${st?.server_id ?? ""}/${st?.group_id ?? ""}/${st?.running ? st.started_at : "off"}`;
+  }
+
+  /** Checks the exit address and country of the running proxy. */
+  async checkExit() {
+    if (!this.status?.running) return;
+    const k = this.probeKey();
+    this.probe = { state: "testing", key: k };
+    try {
+      const r = await Core.TestChain();
+      if (this.probe.key === k) this.probe = { state: "done", key: k, ...r };
+    } catch (e) {
+      if (this.probe.key === k) this.probe = { state: "failed", key: k };
+      this.toast(errorText(e), true);
+    }
+  }
+
+  async startStop() {
+    this.busy = true;
+    try {
+      if (this.status?.running) await Core.Stop();
+      else {
+        await Core.Start();
+        await this.reload();
+        void this.checkExit();
+      }
+    } catch (e) {
+      this.toast(errorText(e), true);
+    } finally {
+      this.busy = false;
+      await this.reload();
+    }
+  }
+
+  async setMode(v: string) {
+    this.modeBusy = true;
+    await this.act(() => Core.SetConnectionMode(v));
+    this.modeBusy = false;
+    await this.reload();
   }
 
   /** Tests a saved chain or server without selecting it; the result is kept by the core (item.last). */

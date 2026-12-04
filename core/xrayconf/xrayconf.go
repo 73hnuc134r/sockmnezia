@@ -694,11 +694,12 @@ func Build(s Spec) ([]byte, error) {
 			}
 			dnsCfg = map[string]any{"servers": servers, "queryStrategy": "UseIP"}
 			outs = append(outs, map[string]any{"tag": TagDNSOut, "protocol": "dns"})
-			// Right after the locked rules: DNS from the tun goes to Xray's DNS module, which resolves over DoH
-			// through the chain (the module's own requests use the default outbound, the chain head).
-			n := len(routing.Locked())
-			dnsRule := map[string]any{"type": "field", "inboundTag": []any{TagTunIn}, "network": "udp", "port": "53", "outboundTag": TagDNSOut}
-			rules = append(rules[:n], append([]map[string]any{dnsRule}, rules[n:]...)...)
+			// First, even before the locked rules: DNS from the tun goes to Xray's DNS module, which resolves over
+			// DoH through the chain (the module's own requests use the default outbound, the chain head). The
+			// desktop points the system resolver at an address inside the tun's private gateway range, which the
+			// locked private-address block would otherwise drop, leaving no name resolution at all. The module
+			// answers queries itself (others are refused), so nothing reaches the address asked.
+			rules = append([]map[string]any{dnsRule()}, rules...)
 		}
 	}
 	if in.HTTPPort != 0 && ports {
@@ -970,7 +971,14 @@ func Audit(cfg []byte) error {
 	}
 	rt, _ := c["routing"].(map[string]any)
 	rules, _ := rt["rules"].([]any)
-	if len(rules) < 2 {
+	// Only the DNS rule may come before the locked ones, and only in VPN mode with the DNS module.
+	if len(rules) > 0 && isDNSRule(rules[0]) {
+		if !vpn || c["dns"] == nil {
+			return errors.New("DNS rule outside VPN mode with DNS-over-HTTPS")
+		}
+		rules = rules[1:]
+	}
+	if len(rules) < len(routing.Locked()) {
 		return errors.New("locked rules missing")
 	}
 	for i, want := range routing.Locked() {
@@ -1060,6 +1068,20 @@ func HasTun(cfg []byte) bool {
 	return false
 }
 
+// RuleDNS tags the rule that sends DNS from the tun to the DNS module (VPN mode with DNS-over-HTTPS).
+const RuleDNS = "vpn-dns"
+
+func dnsRule() map[string]any {
+	return map[string]any{"type": "field", "ruleTag": RuleDNS, "inboundTag": []any{TagTunIn}, "network": "udp", "port": "53", "outboundTag": TagDNSOut}
+}
+
+// isDNSRule reports whether r is exactly dnsRule (after a JSON round trip).
+func isDNSRule(r any) bool {
+	a, _ := json.Marshal(r)
+	b, _ := json.Marshal(dnsRule())
+	return string(a) == string(b)
+}
+
 // BlockAll returns cfg with every connection blocked (after the locked rules, which block too): what the
 // desktop TUN service runs while TUN mode is chosen but the proxy is stopped, so the tun and its routes stay
 // and nothing leaves around them (fail-closed, D40). Inbounds and outbounds stay, so it passes the audit.
@@ -1073,6 +1095,9 @@ func BlockAll(cfg []byte) ([]byte, error) {
 		return nil, errors.New("no routing")
 	}
 	rules, _ := rt["rules"].([]any)
+	if len(rules) > 0 && isDNSRule(rules[0]) {
+		rules = rules[1:] // the DNS module is removed below
+	}
 	n := len(routing.Locked())
 	if len(rules) < n {
 		return nil, errors.New("locked rules missing")
