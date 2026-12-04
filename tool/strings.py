@@ -341,6 +341,9 @@ P = {  # plurals: key -> ({quantity: en}, {quantity: ru})
 
 # Desktop-only strings (desktop/frontend). Placeholders as above: %1$s, %d.
 D = {
+ "d_update_now": ("Update now", "Обновить"), "d_update_verifying": ("Checking the download…", "Проверка загрузки…"),
+ "d_update_downloading": ("Downloading %1$s", "Загрузка %1$s"), "d_update_installing": ("Installing…", "Установка…"),
+ "d_update_restarting": ("Updated: sockmnezia restarts in a moment", "Обновлено: sockmnezia сейчас перезапустится"),
  "d_start_hint": ("Press Start to connect through the chain", "Нажмите «Запустить», чтобы подключиться через цепочку"),
  "d_mode_waiting": ("Switching… Windows may ask for administrator rights; the prompt can be behind this window.", "Переключение… Windows может запросить права администратора; окно запроса может быть за этим окном."),
  "d_click_to_test": ("click to test", "нажмите, чтобы проверить"),

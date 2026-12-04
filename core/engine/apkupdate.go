@@ -67,22 +67,61 @@ func pickUpdateAPK(version string, assets []Asset, abis []string) (Asset, bool) 
 func (e *Engine) DownloadUpdate(ctx context.Context, abis []string, dir string) (string, error) {
 	e.mu.Lock()
 	u := e.lastUpdate
-	inst := e.inst
 	e.mu.Unlock()
 	if u == nil || !u.Newer {
 		return "", newErr(CodeUpdateInvalid, errors.New("no newer release; check for updates first"))
 	}
 	apk, ok := pickUpdateAPK(u.Version, u.Assets, abis)
-	var sums Asset
+	if !ok {
+		return "", newErr(CodeUpdateInvalid, fmt.Errorf("release %s has no APK for this device", u.Version))
+	}
+	return e.downloadAsset(ctx, u, apk.Name, dir, "update.apk", maxUpdateAPK)
+}
+
+// maxUpdateFile limits a desktop update download (installer, archive or package).
+const maxUpdateFile = 400 << 20
+
+// DownloadAsset downloads the file called name from the newer release found by the last CheckUpdate into dir
+// (as name), checks it against the release's SHA256SUMS and returns its path. Through the proxy while it
+// runs. Used by the desktop app's in-app update (D48).
+func (e *Engine) DownloadAsset(ctx context.Context, name, dir string) (string, error) {
+	e.mu.Lock()
+	u := e.lastUpdate
+	e.mu.Unlock()
+	if u == nil || !u.Newer {
+		return "", newErr(CodeUpdateInvalid, errors.New("no newer release; check for updates first"))
+	}
+	return e.downloadAsset(ctx, u, name, dir, filepath.Base(name), maxUpdateFile)
+}
+
+// LastUpdate is the newest release found by the last CheckUpdate (nil before one).
+func (e *Engine) LastUpdate() *Update {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.lastUpdate == nil {
+		return nil
+	}
+	c := *e.lastUpdate
+	return &c
+}
+
+func (e *Engine) downloadAsset(ctx context.Context, u *Update, name, dir, outName string, maxSize int64) (string, error) {
+	e.mu.Lock()
+	inst := e.inst
+	e.mu.Unlock()
+	var file, sums Asset
 	for _, a := range u.Assets {
-		if a.Name == "SHA256SUMS" {
+		switch a.Name {
+		case name:
+			file = a
+		case "SHA256SUMS":
 			sums = a
 		}
 	}
-	if !ok || sums.URL == "" {
-		return "", newErr(CodeUpdateInvalid, fmt.Errorf("release %s has no APK for this device or no SHA256SUMS", u.Version))
+	if file.URL == "" || sums.URL == "" {
+		return "", newErr(CodeUpdateInvalid, fmt.Errorf("release %s has no %s or no SHA256SUMS", u.Version, name))
 	}
-	for _, a := range []Asset{apk, sums} {
+	for _, a := range []Asset{file, sums} {
 		if !strings.HasPrefix(a.URL, releaseDownloads) {
 			return "", newErr(CodeUpdateInvalid, fmt.Errorf("unexpected download location for %s", a.Name))
 		}
@@ -91,7 +130,7 @@ func (e *Engine) DownloadUpdate(ctx context.Context, abis []string, dir string) 
 		return "", newErr(CodeUpdateInvalid, errors.New("an update is already downloading"))
 	}
 	defer e.updBusy.Unlock()
-	e.updProg.Store(&DownloadProgress{Total: apk.Size})
+	e.updProg.Store(&DownloadProgress{Total: file.Size})
 	defer e.updProg.Store(nil)
 
 	client := &http.Client{Timeout: 10 * time.Minute}
@@ -122,22 +161,22 @@ func (e *Engine) DownloadUpdate(ctx context.Context, abis []string, dir string) 
 	sc := bufio.NewScanner(io.LimitReader(resp.Body, 64<<10))
 	for sc.Scan() {
 		f := strings.Fields(sc.Text())
-		if len(f) == 2 && strings.TrimPrefix(f[1], "*") == apk.Name && len(f[0]) == 64 {
+		if len(f) == 2 && strings.TrimPrefix(f[1], "*") == file.Name && len(f[0]) == 64 {
 			want = strings.ToLower(f[0])
 		}
 	}
 	resp.Body.Close()
 	if want == "" {
-		return "", newErr(CodeUpdateInvalid, fmt.Errorf("SHA256SUMS has no entry for %s", apk.Name))
+		return "", newErr(CodeUpdateInvalid, fmt.Errorf("SHA256SUMS has no entry for %s", file.Name))
 	}
 
-	resp, err = get(apk.URL)
+	resp, err = get(file.URL)
 	if err != nil {
 		return "", newErr(CodeNetwork, err)
 	}
 	defer resp.Body.Close()
 	total := resp.ContentLength
-	if total > maxUpdateAPK {
+	if total > maxSize {
 		return "", newErr(CodeUpdateInvalid, errors.New("update file too large"))
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -150,7 +189,7 @@ func (e *Engine) DownloadUpdate(ctx context.Context, abis []string, dir string) 
 	defer os.Remove(f.Name()) // no-op after the rename
 	h := sha256.New()
 	cw := &progressWriter{on: func(n int64) { e.updProg.Store(&DownloadProgress{Done: n, Total: total}) }}
-	n, err := io.Copy(io.MultiWriter(f, h, cw), io.LimitReader(resp.Body, maxUpdateAPK+1))
+	n, err := io.Copy(io.MultiWriter(f, h, cw), io.LimitReader(resp.Body, maxSize+1))
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}
@@ -158,13 +197,14 @@ func (e *Engine) DownloadUpdate(ctx context.Context, abis []string, dir string) 
 		return "", newErr(CodeNetwork, err)
 	}
 	e.updProg.Store(&DownloadProgress{Done: n, Total: total, Verifying: true})
-	if n > maxUpdateAPK {
+	if n > maxSize {
 		return "", newErr(CodeUpdateInvalid, errors.New("update file too large"))
 	}
 	if hex.EncodeToString(h.Sum(nil)) != want {
 		return "", newErr(CodeUpdateInvalid, errors.New("the download does not match SHA256SUMS"))
 	}
-	path := filepath.Join(dir, "update.apk")
+	path := filepath.Join(dir, outName)
+	os.Remove(path)
 	if err := os.Rename(f.Name(), path); err != nil {
 		return "", newErr(CodeInternal, err)
 	}

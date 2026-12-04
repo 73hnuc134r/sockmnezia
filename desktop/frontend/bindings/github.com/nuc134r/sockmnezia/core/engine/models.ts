@@ -69,6 +69,15 @@ export interface ChainInfo {
 }
 
 /**
+ * DownloadProgress reports a running update download: bytes Done of Total (-1 unknown), then Verifying.
+ */
+export interface DownloadProgress {
+    "done": number;
+    "total": number;
+    "verifying": boolean;
+}
+
+/**
  * Error is what the UI shows: a code to translate, a field to highlight and the technical detail.
  */
 export interface Error {

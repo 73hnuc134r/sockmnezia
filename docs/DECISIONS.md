@@ -506,3 +506,27 @@ the chain (a hop after a group is repeated per member), names the exits `exit-NN
 The audit allows balancers only with a block fallback, selectors reaching only proxy outbounds, and probes only to
 a public https URL; tested, plus a real-Xray failover test.
 
+## D47 · Ping pills test and show the exit IP (2026-12-04)
+
+Everywhere a ping/country pill is shown for a chain, group or server: click (desktop) or tap (Android) runs a test
+of that item; hover (desktop) or long-press (Android) shows the last test's exit IP. An untested item shows a
+"Check" pill on desktop (Android: nothing; swipe or Test all).
+
+## D48 · Desktop in-app updates (2026-12-04)
+
+The update banner offers "Update now": the core downloads the newer release's file for how this copy was installed
+(`engine.DownloadAsset`, the same SHA256SUMS check and download-location rule as the Android APK, through the proxy
+while it runs), then the app installs it and restarts:
+
+- Windows installer (an `uninstall.exe` next to the program): the new installer runs with `/S` after the app quits
+  (it closes a running copy itself); per-user, no prompt.
+- Windows portable (writable program folder): the files are unpacked as `.new`, the running program is renamed to
+  `.old` (allowed on Windows) and replaced; `.old` files are removed on the next launch.
+- Linux .tar.gz (writable folder): the program file is replaced by rename (the running one keeps its inode).
+- Linux .deb/.rpm (program under /usr or /opt and owned by that package manager): `pkexec dpkg -i` / `rpm -U`.
+- Anything else (e.g. no pkexec, read-only folder): only the release page.
+
+The new version is started by a detached shell after a 2 s pause, once the old one has quit and released the
+single-instance lock. If the proxy was running, a marker file makes the new version start it. The TUN service's
+own copy is not touched by the update: the TUN launcher reinstalls a service of another version when TUN next starts.
+

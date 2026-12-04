@@ -6,6 +6,11 @@ using the app.
 
 ## 0.1.11
 
+- In-app updates: when a new version is out, "Update now" (on Connect and in Settings → Updates) downloads it
+  through the proxy, checks it against the release's checksums, installs it and restarts the app; a proxy that was
+  running starts again. Installed copies run the new installer silently, portable copies replace their program
+  file, .deb/.rpm installs ask for administrator rights once. If TUN mode is on, the TUN service is updated the
+  next time it starts (one administrator prompt). Updating from 0.1.10 still goes through the release page.
 - Windows: TUN mode works. The app checked that the TUN service is the real one in a way Windows only allows
   administrators, so for everyone else the service "did not answer", and the mode buttons stayed disabled for up
   to two minutes. It now asks the service manager for the service's process instead.

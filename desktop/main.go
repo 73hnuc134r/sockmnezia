@@ -70,6 +70,7 @@ func main() {
 			return
 		}
 	}
+	cleanupOldUpdate() // the program file a previous in-app update replaced (D48)
 	dir := dataDir()
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		log.Fatal(err)
@@ -119,7 +120,7 @@ func main() {
 	d.win.RegisterHook(events.Common.WindowClosing, d.onClose)
 	d.tray = newTray(d)
 
-	if d.prefs.Get().ConnectOnLaunch || d.tunActive() {
+	if d.prefs.Get().ConnectOnLaunch || d.tunActive() || resumeAfterUpdate(dir) {
 		go d.start() // in TUN mode with the service running: attach to it (no restart)
 	}
 	go d.loop()

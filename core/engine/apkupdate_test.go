@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -71,6 +72,14 @@ func TestDownloadUpdate(t *testing.T) {
 	p, _ = e.DownloadUpdate(context.Background(), []string{"x86_64"}, dir)
 	if b, _ := os.ReadFile(p); string(b) != "universal apk bytes" {
 		t.Fatalf("%q", b)
+	}
+	// Any named file of the release (the desktop app's installers, D48), verified the same way.
+	p, err = e.DownloadAsset(context.Background(), "sockmnezia-0.9.0.apk", dir)
+	if b, _ := os.ReadFile(p); err != nil || string(b) != "universal apk bytes" || filepath.Base(p) != "sockmnezia-0.9.0.apk" {
+		t.Fatalf("asset: %s %q %v", p, b, err)
+	}
+	if _, err := e.DownloadAsset(context.Background(), "missing.exe", dir); code(err) != CodeUpdateInvalid {
+		t.Fatal("missing asset accepted", err)
 	}
 	if e.UpdateProgress() != nil {
 		t.Fatal("progress left after the download")

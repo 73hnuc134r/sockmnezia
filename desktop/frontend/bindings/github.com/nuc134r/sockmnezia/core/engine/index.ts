@@ -5,6 +5,7 @@ export type {
     Chain,
     ChainHop,
     ChainInfo,
+    DownloadProgress,
     Error,
     FetchRequest,
     Group,

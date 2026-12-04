@@ -7,6 +7,7 @@
   import { coreError, errorText } from "../lib/errors";
   import Icon from "../components/Icon.svelte";
   import ServerTags from "../components/ServerTags.svelte";
+  import UpdateButton from "../components/UpdateButton.svelte";
   import Tag from "../components/Tag.svelte";
   import Spark from "../components/Spark.svelte";
 
@@ -91,7 +92,7 @@
   {#if store.update}
     <div class="banner row nowrap">
       <span class="grow">{t("update_available", store.update.version)}</span>
-      <button class="btn small" onclick={() => Desktop.OpenURL(store.update!.url)}>{t("open_release")}</button>
+      <UpdateButton small />
       <button class="btn small flat" onclick={() => (store.update = null)}>{t("d_close")}</button>
     </div>
   {/if}

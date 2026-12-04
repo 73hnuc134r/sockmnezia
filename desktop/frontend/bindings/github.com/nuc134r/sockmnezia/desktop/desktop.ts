@@ -42,6 +42,14 @@ export function Info(): $CancellablePromise<$models.Info> {
 }
 
 /**
+ * InstallUpdate downloads, verifies and installs the newer release found by the last update check, then
+ * restarts the app. It returns before the restart; the app quits a moment later.
+ */
+export function InstallUpdate(): $CancellablePromise<void> {
+    return $Call.ByID(483340654);
+}
+
+/**
  * LANAddresses lists this computer's private IPv4 addresses (for sharing the proxy on the local network).
  */
 export function LANAddresses(): $CancellablePromise<string[] | null> {
@@ -125,4 +133,18 @@ export function TUNDNSWarning(): $CancellablePromise<boolean> {
  */
 export function TUNService(): $CancellablePromise<tun$0.Status> {
     return $Call.ByID(147927270);
+}
+
+/**
+ * UpdateMethod says how this copy updates itself ("" when it can't: the release page is offered instead).
+ */
+export function UpdateMethod(): $CancellablePromise<string> {
+    return $Call.ByID(2757621584);
+}
+
+/**
+ * UpdateProgress is the running download, nil when none runs.
+ */
+export function UpdateProgress(): $CancellablePromise<engine$0.DownloadProgress | null> {
+    return $Call.ByID(2128433510);
 }

@@ -3,8 +3,9 @@
   import { store } from "../../lib/store.svelte";
   import { t } from "../../lib/i18n";
   import Switch from "../../components/Switch.svelte";
+  import UpdateButton from "../../components/UpdateButton.svelte";
 
-  // Update check (desktop-v… releases only). The app opens the release page; it does not install updates.
+  // Update check (desktop-v… releases only); Update now installs it (D48).
   let prefs = $state<desk.Prefs | null>(null);
   let busy = $state(false);
   Desktop.Prefs().then((p) => (prefs = p));
@@ -27,6 +28,6 @@
   </div>
   {#if store.update}
     <div class="okc">{t("update_available", store.update.version)}</div>
-    <button class="btn p" style="justify-self:start" onclick={() => Desktop.OpenURL(store.update!.url)}>{t("open_release")}</button>
+    <div class="row"><UpdateButton /></div>
   {/if}
 </div>
