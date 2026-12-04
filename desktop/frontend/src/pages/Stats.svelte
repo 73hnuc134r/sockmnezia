@@ -162,7 +162,7 @@
         <div class="row nowrap">
           <span class="grow ellipsis sname">{se.name}</span>
           {#if se.running}<span class="pill teal">{t("session_running")}</span>{/if}
-          <span class="pill">{se.mode === "vpn" ? "VPN" : t("mode_proxy")}</span>
+          <span class="pill">{se.mode === "vpn" ? t("d_mode_tun") : t("mode_proxy")}</span>
           <b class="mono">{length(se)}</b>
         </div>
         {#if (se.hops ?? []).length > 1 || ((se.hops ?? []).length === 1 && se.hops?.[0] !== se.name)}
