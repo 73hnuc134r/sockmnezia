@@ -6,6 +6,8 @@ using the app.
 
 ## 0.1.13
 
+- The mode (SOCKS5, System proxy, TUN) is now a small chip at the end of the status in the action bar; it opens a
+  menu with a line about each mode.
 - Statistics: sessions in TUN mode are labelled "TUN" (was "VPN").
 
 ## 0.1.12
