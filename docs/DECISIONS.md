@@ -492,3 +492,11 @@ handshake bursts). Client-side measures:
 Not changed: `domainStrategy` stays AsIs by default (resolving on the device sends DNS to the ISP; sniffing and
 `geosite:` rules cover domains), and the desktop system-proxy port stays unauthenticated (D30).
 
+## D46 · Server groups: owner's answers (2026-12-04)
+
+For the plan in `docs/12-server-groups.md` (not implemented yet):
+
+- Deleting a server that belongs to a group is refused, as for chains.
+- New groups default to *Fastest* (Xray `leastPing`).
+- The health probes use the exit-IP check URL (`Options.ExitIPURL`), not a separate endpoint.
+
