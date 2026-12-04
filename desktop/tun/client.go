@@ -144,24 +144,32 @@ func connect(version string) (*conn, error) {
 	return c, nil
 }
 
-// Launcher returns the engine's launcher for TUN mode: it sends the config to the service, installing or
-// updating the service first when needed (that asks for administrator rights). socks is called later,
-// when the app makes a request through the proxy (the engine holds its lock while launching).
+// Prepare makes sure the service is installed, running and of this version, installing or updating it when
+// needed (one administrator prompt). Call it before starting the engine: the launcher runs with the engine's
+// lock held, and the prompt can wait for the user for minutes, which would stall every status read (the tray,
+// Stop, Quit) meanwhile.
+func Prepare(version string) error {
+	c, err := connect(version)
+	if err == nil {
+		c.c.Close()
+		return nil
+	}
+	if !Installed() || errors.Is(err, ErrOtherVersion) {
+		return Install()
+	}
+	return fmt.Errorf("the TUN service does not answer: %w", err)
+}
+
+// Launcher returns the engine's launcher for TUN mode: it sends the config to the service, which Prepare has
+// set up. socks is called later, when the app makes a request through the proxy (the engine holds its lock
+// while launching, so nothing here may wait long).
 func Launcher(version string, socks func() Socks) engine.Launcher {
 	return func(cfg []byte, geoDir string) (engine.Instance, error) {
 		c, err := connect(version)
 		if err != nil {
-			if !Installed() || errors.Is(err, ErrOtherVersion) {
-				if err := Install(); err != nil {
-					return nil, err
-				}
-				c, err = connect(version)
-			}
-			if err != nil {
-				return nil, fmt.Errorf("the TUN service does not answer: %w", err)
-			}
+			return nil, fmt.Errorf("the TUN service does not answer: %w", err)
 		}
-		if _, err := c.call(request{Op: "start", Config: string(cfg), GeoDir: geoDir}, 60*time.Second); err != nil {
+		if _, err := c.call(request{Op: "start", Config: string(cfg), GeoDir: geoDir}, 30*time.Second); err != nil {
 			c.c.Close()
 			return nil, err
 		}

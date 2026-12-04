@@ -94,8 +94,16 @@ func main() {
 		},
 		Assets: application.AssetOptions{Handler: application.AssetFileServerFS(assets)},
 		SingleInstance: &application.SingleInstanceOptions{
-			UniqueID:               "io.nuc134r.sockmnezia.desktop",
-			OnSecondInstanceLaunch: func(application.SecondInstanceData) { d.show() },
+			UniqueID: "io.nuc134r.sockmnezia.desktop",
+			// "--quit" (the installer and uninstaller) asks the running copy to quit, restoring the system
+			// proxy; closing its window only hides it to the tray.
+			OnSecondInstanceLaunch: func(in application.SecondInstanceData) {
+				if slices.Contains(in.Args, "--quit") {
+					go d.quit()
+					return
+				}
+				d.show()
+			},
 		},
 		OnShutdown: func() {
 			// TUN keeps running in the service when the app quits; everything else stops.
@@ -105,6 +113,9 @@ func main() {
 		},
 	})
 
+	if slices.Contains(os.Args[1:], "--quit") {
+		return // no other copy was running (a second copy exits inside application.New)
+	}
 	hidden := slices.Contains(os.Args[1:], "--hidden")
 	d.win = d.app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Name:             "main",

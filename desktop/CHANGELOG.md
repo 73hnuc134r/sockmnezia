@@ -4,6 +4,13 @@ Each `## <version>` section becomes the GitHub release notes for the `desktop-v<
 (`tool/changelog.sh <version> desktop`). The Android app has its own changelog (`CHANGELOG.md`). Write for people
 using the app.
 
+## 0.1.12
+
+- The app no longer freezes while TUN mode is being set up: the tray (icon and menu), Stop and Quit used to wait
+  until the administrator prompt was answered and the TUN service started or gave up, a few minutes when it failed.
+- Windows: the installer closes a running copy itself (closing its window only hid it to the tray, so setup asked
+  you to close the app); the system proxy settings are restored as on a normal quit.
+
 ## 0.1.11
 
 - In-app updates: when a new version is out, "Update now" (on Connect and in Settings → Updates) downloads it

@@ -30,9 +30,13 @@ VIAddVersionKey "LegalCopyright" "MIT License"
 !insertmacro MUI_LANGUAGE "Russian"
 
 Section "Install"
-  ; Quit a running copy first (it restores the system proxy settings on quit).
-  nsExec::Exec 'taskkill /IM sockmnezia.exe'
-  Sleep 1000
+  ; Quit a running copy first (it restores the system proxy settings on quit). Closing its window only hides it
+  ; to the tray, so ask it with --quit (0.1.12+); an older or stuck copy is ended by force.
+  IfFileExists "$INSTDIR\sockmnezia.exe" 0 +2
+    nsExec::Exec '"$INSTDIR\sockmnezia.exe" --quit'
+  Sleep 1500
+  nsExec::Exec 'taskkill /F /IM sockmnezia.exe'
+  Sleep 500
   SetOutPath "$INSTDIR"
   File "/oname=sockmnezia.exe" "${EXE}"
   File "/oname=wintun.dll" "${WINTUN}"
@@ -57,8 +61,10 @@ Section "Uninstall"
   ${If} $0 == 0
     ExecShellWait "runas" "$INSTDIR\sockmnezia.exe" "--tun-uninstall" SW_HIDE
   ${EndIf}
-  nsExec::Exec 'taskkill /IM sockmnezia.exe'
-  Sleep 1000
+  nsExec::Exec '"$INSTDIR\sockmnezia.exe" --quit'
+  Sleep 1500
+  nsExec::Exec 'taskkill /F /IM sockmnezia.exe'
+  Sleep 500
   Delete "$INSTDIR\sockmnezia.exe"
   Delete "$INSTDIR\wintun.dll"
   Delete "$INSTDIR\wintun-LICENSE.txt"

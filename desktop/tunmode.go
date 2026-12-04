@@ -94,6 +94,9 @@ func tunError(err error) error {
 
 // startTUN starts (or restarts, or attaches to) the proxy in TUN mode.
 func (d *desk) startTUN(ctx context.Context) error {
+	if err := tun.Prepare(Version); err != nil { // outside the engine's lock: may wait for the admin prompt
+		return tunError(err)
+	}
 	return d.e.StartTUN(ctx, systemTUN(), d.tunLauncher())
 }
 
