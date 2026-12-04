@@ -39,6 +39,7 @@ S = {  # key: (english, russian)
  "group_used_in": ("Used in: %1$s. Take it out of those chains to delete it.", "Используется в: %1$s. Чтобы удалить, уберите её из этих цепочек."),
  "group_share_hint": ("Other sockmnezia apps import it as a group; other apps import the servers.", "Другие копии sockmnezia импортируют это как группу, другие приложения — как отдельные серверы."),
  "import_groups": ("Groups: %1$s", "Группы: %1$s"),
+ "exit_ip": ("Exit IP: %1$s", "Выходной IP: %1$s"),
  "your_rules": ("Your rules", "Ваши правила"), "first_match_wins": ("first match wins", "срабатывает первое"),
  "not_matched": ("Not matched by any rule", "Не подошло ни одно правило"),
  "chain_fail_closed": ("If any hop fails, traffic stops. Nothing goes around the chain.", "Если какой-то узел не работает, трафик останавливается. В обход цепочки ничего не идёт."),
@@ -340,6 +341,9 @@ P = {  # plurals: key -> ({quantity: en}, {quantity: ru})
 
 # Desktop-only strings (desktop/frontend). Placeholders as above: %1$s, %d.
 D = {
+ "d_click_to_test": ("click to test", "нажмите, чтобы проверить"),
+ "d_applies_now": ("Changes apply as you make them (text fields when you leave them or press Enter).", "Изменения применяются сразу (текстовые поля — когда вы уходите из них или нажимаете Enter)."),
+ "d_nav_servers_short": ("Servers", "Серверы"),
  "d_group_size": ("%1$d servers", "серверов: %1$d"),
  "d_this_pc": ("This PC", "Этот компьютер"),
  "d_active_chain": ("Active chain", "Активная цепочка"), "d_active_server": ("Active server", "Активный сервер"),

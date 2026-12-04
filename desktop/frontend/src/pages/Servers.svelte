@@ -126,6 +126,22 @@
       <button class:on={sort === "ping"} onclick={() => (sort = "ping")}>{t("sort_ping")}</button>
     </div>
     <input class="filter" placeholder={t("d_filter")} bind:value={filter} />
+    <button class="btn icon flat" title={t("test_all")} class:spin={store.testingAll} disabled={store.testingAll || (!store.servers.length && !store.chains.length)} onclick={testAll}><Icon name="refresh" size={20} /></button>
+    <button class="btn icon flat" title={t("share_all")} disabled={!store.servers.length && !store.chains.length} onclick={() => (sharingAll = true)}><Icon name="share" size={20} /></button>
+    <div class="menuwrap">
+      <button class="btn p" onclick={() => (addOpen = !addOpen)}><Icon name="plus" size={18} />{t("add")}</button>
+      {#if addOpen}
+        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+        <div class="scrim" onclick={() => (addOpen = false)}></div>
+        <div class="menu right">
+          <button onclick={() => { addOpen = false; pick("chain", ""); }}><Icon name="routes" />{t("chain_new")}</button>
+          {#if store.servers.length >= 2}<button onclick={() => { addOpen = false; pick("group", ""); }}><Icon name="servers" />{t("group_new")}</button>{/if}
+          <button onclick={() => { addOpen = false; pick("server", ""); }}><Icon name="edit" />{t("d_new_server")}</button>
+          <button onclick={importClipboard}><Icon name="import" />{t("import_clipboard")}</button>
+          <button onclick={() => { addOpen = false; pasteText = ""; pasteOpen = true; }}><Icon name="link" />{t("import_links")}</button>
+        </div>
+      {/if}
+    </div>
   </div>
 
   <div class="split">
@@ -154,7 +170,7 @@
                     {#if c.error}<span class="warnc">· {t("chain_cannot_run")}</span>{/if}
                   </span>
                 </span>
-                <Ping cc={exitCC(c.last)} ms={c.last?.ms ?? 0} error={c.last?.error ?? ""} testing={!!store.testing[`c:${c.id}`]} title={c.last?.ip ?? ""} />
+                <Ping cc={exitCC(c.last)} ms={c.last?.ms ?? 0} error={c.last?.error ?? ""} testing={!!store.testing[`c:${c.id}`]} title={c.last?.ip ?? ""} ontest={c.error ? undefined : () => store.test(c.id, "")} />
               </button>
             {/each}
           </div>
@@ -177,7 +193,7 @@
                   <span class="sub"><Tag text={t("d_group_size", g.members?.length ?? 0)} tone="blue" /><Tag text={t(g.strategy === "any" ? "group_any" : "group_fastest")} />
                     <span class="dim ellipsis">{(g.members ?? []).map((m) => m.name).join(" · ")}</span></span>
                 </span>
-                <Ping cc={g.last && !g.last.error ? (g.last.country ?? "") : ""} ms={g.last?.ms ?? 0} error={g.last?.error ?? ""} testing={!!store.testing[`c:group:${g.id}`]} title={g.last?.ip ?? ""} />
+                <Ping cc={g.last && !g.last.error ? (g.last.country ?? "") : ""} ms={g.last?.ms ?? 0} error={g.last?.error ?? ""} testing={!!store.testing[`c:group:${g.id}`]} title={g.last?.ip ?? ""} ontest={() => store.test(`group:${g.id}`, "")} />
               </button>
             {/each}
           </div>
@@ -197,10 +213,10 @@
               <button class="item li2" class:active={on} class:sel={selKind === "server" && selected === s.id}
                 onclick={() => pick("server", s.id)} ondblclick={() => connectServer(s.id)}>
                 <span class="grow txt">
-                  <span class="row nowrap"><span class="ellipsis nm">{s.name}</span>{#if on}<Icon name="check" size={16} />{/if}</span>
+                  <span class="row nowrap">{#if on}<Icon name="check" size={16} />{/if}<span class="ellipsis nm">{s.name}</span></span>
                   <ServerTags protocol={s.protocol} security={s.security} network={s.network} port={s.port} />
                 </span>
-                <Ping cc={s.last && !s.last.error ? (s.last.country ?? "") : ""} ms={s.last?.ms ?? 0} error={s.last?.error ?? ""} testing={!!store.testing[`s:${s.id}`]} title={s.last?.ip ?? ""} />
+                <Ping cc={s.last && !s.last.error ? (s.last.country ?? "") : ""} ms={s.last?.ms ?? 0} error={s.last?.error ?? ""} testing={!!store.testing[`s:${s.id}`]} title={s.last?.ip ?? ""} ontest={() => store.test("", s.id)} />
               </button>
             {/each}
           </div>
@@ -218,24 +234,6 @@
         </section>
       {/if}
 
-      <div class="fabs">
-        <button class="fab sq" title={t("test_all")} class:spin={store.testingAll} disabled={store.testingAll || (!store.servers.length && !store.chains.length)} onclick={testAll}><Icon name="refresh" size={22} /></button>
-        <button class="fab sq" title={t("share_all")} disabled={!store.servers.length && !store.chains.length} onclick={() => (sharingAll = true)}><Icon name="share" size={22} /></button>
-        <button class="fab" onclick={() => pick("chain", "")}><Icon name="plus" size={20} />{t("chain_new")}</button>
-        <div class="menuwrap">
-          <button class="fab p" onclick={() => (addOpen = !addOpen)}><Icon name="plus" size={20} />{t("add_server")}</button>
-          {#if addOpen}
-            <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-            <div class="scrim" onclick={() => (addOpen = false)}></div>
-            <div class="menu up">
-              <button onclick={() => { addOpen = false; pick("server", ""); }}><Icon name="edit" />{t("d_new_server")}</button>
-              {#if store.servers.length >= 2}<button onclick={() => { addOpen = false; pick("group", ""); }}><Icon name="servers" />{t("group_new")}</button>{/if}
-              <button onclick={importClipboard}><Icon name="import" />{t("import_clipboard")}</button>
-              <button onclick={() => { addOpen = false; pasteText = ""; pasteOpen = true; }}><Icon name="link" />{t("import_links")}</button>
-            </div>
-          {/if}
-        </div>
-      </div>
     </div>
 
     <aside class="panel island">
@@ -314,13 +312,13 @@
   .li { background: transparent; border-radius: var(--r-item); padding: 10px 12px; }
   .li:hover, .li2:hover { box-shadow: inset 0 0 0 100px var(--state); }
   .li.active { background: var(--primary-c); color: var(--on-primary-c); }
-  .li2.active { color: var(--primary); }
+  .li2.active { background: var(--primary-c); color: var(--on-primary-c); }
   .sel { outline: 2px solid var(--primary); outline-offset: -2px; }
   /* An unknown country: a grey dot where the code would be. */
   .ccdot { display: inline-grid; place-items: center; width: 22px; height: 16px; border-radius: 4px; background: var(--s-highest); }
   .ccdot::after { content: ""; width: 4px; height: 4px; border-radius: 2px; background: var(--outline); }
   /* Pills on the selected (primary container) row: a light tint of its text colour, readable in both themes. */
-  .li.active :global(.pill), .li.active :global(.ping) { background: color-mix(in srgb, var(--on-primary-c) 14%, transparent); color: var(--on-primary-c); }
+  .li.active :global(.pill), .li.active :global(.ping), .li2.active :global(.pill), .li2.active :global(.ping) { background: color-mix(in srgb, var(--on-primary-c) 14%, transparent); color: var(--on-primary-c); }
   .txt { display: grid; gap: 4px; min-width: 0; }
   .nm { font-size: 15px; font-weight: 500; }
   .sub { display: flex; gap: 4px; align-items: center; font-size: 12px; flex-wrap: wrap; min-width: 0; }
@@ -329,9 +327,11 @@
   .hicon.amz { background: var(--tertiary-c); color: var(--on-tertiary-c); }
   .hostname { font-size: 13.5px; font-weight: 500; }
   .ccpill { display: inline-flex; gap: 5px; align-items: center; font: 500 12px/16px var(--ui); background: var(--s-high); color: var(--muted); border-radius: 8px; padding: 3px 8px 3px 4px; white-space: nowrap; }
-  .panel { overflow: auto; min-height: 0; align-content: start; }
-  .fabs { margin-top: auto; }
+  /* One column that never grows past the panel: a long name is cut, the buttons stay in view. */
+  .panel { overflow: auto; overflow-x: hidden; min-height: 0; align-content: start; grid-template-columns: minmax(0, 1fr); }
   /* Test all: the icon turns while tests run (one row testing no longer blocks it). */
-  .fab.spin :global(svg) { animation: spin 1s linear infinite; }
+  .btn.spin :global(svg) { animation: spin 1s linear infinite; }
+  /* The empty-list hint lines up with the island title. */
+  .lists > .island > .hint { padding: 0 8px 4px; }
   @keyframes spin { to { transform: rotate(360deg); } }
 </style>

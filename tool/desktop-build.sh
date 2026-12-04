@@ -16,5 +16,6 @@ version="${VERSION:-$(bash "$root/tool/version.sh" desktop)}"
 ldflags="-s -w -checklinkname=0 -X main.Version=$version"
 [[ "$goos" == windows ]] && ldflags+=" -H windowsgui"
 cd "$root/desktop"
-GOOS=$goos GOARCH=$goarch go build -trimpath -ldflags "$ldflags" -o "$out" .
+# production: Wails release mode (no developer tools, so no Inspect/Reload in the webview's context menu).
+GOOS=$goos GOARCH=$goarch go build -trimpath -tags production -ldflags "$ldflags" -o "$out" .
 echo "$out ($version)"

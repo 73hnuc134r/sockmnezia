@@ -45,6 +45,7 @@
     <string name="group_used_in">Используется в: %1$s. Чтобы удалить, уберите её из этих цепочек.</string>
     <string name="group_share_hint">Другие копии sockmnezia импортируют это как группу, другие приложения — как отдельные серверы.</string>
     <string name="import_groups">Группы: %1$s</string>
+    <string name="exit_ip">Выходной IP: %1$s</string>
     <string name="your_rules">Ваши правила</string>
     <string name="first_match_wins">срабатывает первое</string>
     <string name="not_matched">Не подошло ни одно правило</string>

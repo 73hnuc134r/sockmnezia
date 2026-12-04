@@ -125,6 +125,15 @@
       <h1 class="grow">{t("title_routing")}</h1>
       <button class="btn icon flat" title={t("import_clipboard")} onclick={importClipboard}><Icon name="import" size={20} /></button>
       <button class="btn icon flat" title={t("export_clipboard")} onclick={exportRules}><Icon name="copy" size={20} /></button>
+      <div class="menuwrap">
+        <button class="btn" onclick={() => (presetsOpen = !presetsOpen)}><Icon name="sort" size={18} />{t("presets")}</button>
+        {#if presetsOpen}
+          <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+          <div class="scrim" onclick={() => (presetsOpen = false)}></div>
+          <div class="menu right">{#each presets as p}<button onclick={() => { presetsOpen = false; presetFor = p.id; }}>{presetName(p.id)}</button>{/each}</div>
+        {/if}
+      </div>
+      <button class="btn p" onclick={() => (editing = -1)}><Icon name="plus" size={18} />{t("add_rule")}</button>
     </div>
 
     <section class="island tester">
@@ -179,17 +188,6 @@
       </div>
     </section>
 
-    <div class="fabs">
-      <div class="menuwrap">
-        <button class="fab" onclick={() => (presetsOpen = !presetsOpen)}><Icon name="sort" size={20} />{t("presets")}</button>
-        {#if presetsOpen}
-          <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-          <div class="scrim" onclick={() => (presetsOpen = false)}></div>
-          <div class="menu up">{#each presets as p}<button onclick={() => { presetsOpen = false; presetFor = p.id; }}>{presetName(p.id)}</button>{/each}</div>
-        {/if}
-      </div>
-      <button class="fab p" onclick={() => (editing = -1)}><Icon name="plus" size={20} />{t("add_rule")}</button>
-    </div>
   </div>
 
   <aside class="side col">
@@ -271,5 +269,4 @@
   .txt { display: grid; gap: 1px; }
   .small { font-size: 12px; }
   .pad { padding: 0 8px; }
-  .fabs { margin-top: auto; }
 </style>

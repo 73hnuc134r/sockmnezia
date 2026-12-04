@@ -15,7 +15,11 @@ var (
 	//go:embed icons/tray-stopped.png
 	iconStopped []byte
 	//go:embed icons/tray-running.png
-	iconRunning []byte
+	iconRunning []byte // running, apps set up by hand (teal)
+	//go:embed icons/tray-sysproxy.png
+	iconSysProxy []byte // running as the system proxy (blue)
+	//go:embed icons/tray-tun.png
+	iconTUN []byte // running in TUN mode (purple)
 	//go:embed icons/tray-error.png
 	iconError []byte
 )
@@ -65,6 +69,12 @@ func (tr *tray) Refresh(st engine.Status) {
 
 	T := tr.d.tr
 	switch {
+	case st.Running && (st.VPN || st.Mode == engine.ModeVPN):
+		tr.t.SetIcon(iconTUN)
+		tr.t.SetTooltip("sockmnezia · " + name + " · " + T("d_mode_tun"))
+	case st.Running && st.SystemProxy != "":
+		tr.t.SetIcon(iconSysProxy)
+		tr.t.SetTooltip("sockmnezia · " + name + " · " + T("d_mode_system"))
 	case st.Running:
 		tr.t.SetIcon(iconRunning)
 		tr.t.SetTooltip("sockmnezia · " + name)

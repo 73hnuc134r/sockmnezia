@@ -98,6 +98,7 @@
   <h1>{t("d_nav_connect")}</h1>
 
   <div class="grid">
+   <div class="left">
     <section class="island chain">
       <div class="row nowrap">
         <span class="cap grow">{st?.group_id ? t("active_group") : st?.server_id ? t("d_active_server") : t("d_active_chain")}</span>
@@ -139,6 +140,32 @@
         <div class="tile"><span class="tl">{t("d_session")}</span><b>{st?.running ? bytes(st.up + st.down) : "—"}</b><span class="tl">{uptime ? t("d_running_for", uptime) : ""}</span></div>
       </div>
     </section>
+    <div class="bar">
+      <button class="status" class:on={st?.running && probe.state === "done"} class:bad={probe.state === "failed"}
+        disabled={!st?.running || probe.state === "testing"} onclick={test} title={t("d_click_to_check")}>
+        <span class="led" class:lit={st?.running}></span>
+        {#if !st?.running}
+          <span class="sl">{t("d_not_running")}</span>
+        {:else if probe.state === "done"}
+          <span class="sl">{t("conn_connected")} · {t("conn_ping", probe.ms)}</span>
+          <span class="sub">{#if probe.country}<span class="cc">{probe.country.toUpperCase()}</span>{countryName(probe.country)} ·{/if} <span class="selectable">{probe.ip}</span></span>
+          {#if uptime}<span class="sub">· {uptime}</span>{/if}
+        {:else if probe.state === "testing"}
+          <span class="sl">{t("d_running")}</span><span class="sub">{t("conn_testing")}</span>
+        {:else if probe.state === "failed"}
+          <span class="sl">{t("conn_failed")}</span><span class="sub">{t("d_click_to_check")}</span>
+        {:else}
+          <span class="sl">{t("d_running")}</span><span class="sub">{t("d_click_to_check")}</span>
+        {/if}
+        {#if st?.running}<Icon name="refresh" size={18} />{/if}
+      </button>
+      <button class="fab" onclick={() => (store.page = "servers")}><Icon name="swap" size={20} />{t("chain_switch")}</button>
+      <button class="fab p" disabled={busy || (!st?.running && !!st?.chain_error)} onclick={toggle}>
+        <Icon name={st?.running ? "stop" : "play"} size={18} />{st?.running ? t("action_stop") : t("action_start")}
+      </button>
+    </div>
+   </div>
+   <div class="right">
 
     <section class="island">
       <span class="cap">{t("d_how_apps")}</span>
@@ -191,41 +218,20 @@
         {#if st && st.auth_failures > 0}<div class="hint warn">{tp("auth_failures", st.auth_failures)}</div>{/if}
       </section>
     {/if}
+   </div>
   </div>
 
-  <div class="bar">
-    <button class="status" class:on={st?.running && probe.state === "done"} class:bad={probe.state === "failed"}
-      disabled={!st?.running || probe.state === "testing"} onclick={test} title={t("d_click_to_check")}>
-      <span class="led" class:lit={st?.running}></span>
-      {#if !st?.running}
-        <span class="sl">{t("d_not_running")}</span>
-      {:else if probe.state === "done"}
-        <span class="sl">{t("conn_connected")} · {t("conn_ping", probe.ms)}</span>
-        <span class="sub">{#if probe.country}<span class="cc">{probe.country.toUpperCase()}</span>{countryName(probe.country)} ·{/if} <span class="selectable">{probe.ip}</span></span>
-        {#if uptime}<span class="sub">· {uptime}</span>{/if}
-      {:else if probe.state === "testing"}
-        <span class="sl">{t("d_running")}</span><span class="sub">{t("conn_testing")}</span>
-      {:else if probe.state === "failed"}
-        <span class="sl">{t("conn_failed")}</span><span class="sub">{t("d_click_to_check")}</span>
-      {:else}
-        <span class="sl">{t("d_running")}</span><span class="sub">{t("d_click_to_check")}</span>
-      {/if}
-      {#if st?.running}<Icon name="refresh" size={18} />{/if}
-    </button>
-    <span class="grow"></span>
-    <button class="fab" onclick={() => (store.page = "servers")}><Icon name="swap" size={20} />{t("chain_switch")}</button>
-    <button class="fab p" disabled={busy || (!st?.running && !!st?.chain_error)} onclick={toggle}>
-      <Icon name={st?.running ? "stop" : "play"} size={18} />{st?.running ? t("action_stop") : t("action_start")}
-    </button>
-  </div>
 </div>
 
 <style>
   .page { display: flex; flex-direction: column; gap: 20px; min-height: 100%; }
   .banner { background: var(--secondary-c); color: var(--on-secondary-c); border-radius: 16px; padding: 8px 8px 8px 16px; }
-  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; flex: 1; align-content: start; }
-  .chain { grid-column: span 2; grid-row: span 2; }
-  @media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } .chain { grid-column: auto; grid-row: auto; } }
+  /* Two columns: the chain with the action bar under it, then mode and local proxy. */
+  .grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; flex: 1; align-items: start; }
+  .left { display: flex; flex-direction: column; align-self: stretch; }
+  .left > .chain { flex: 1; }
+  .right { display: grid; gap: 16px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } }
   .hops { display: grid; }
   .hop { display: flex; gap: 14px; align-items: center; padding: 6px 0; min-width: 0; }
   .rail { width: 2px; height: 10px; background: var(--outline-v); margin-left: 19px; }
@@ -245,9 +251,9 @@
   .radio.disabled { opacity: 0.5; cursor: default; }
   .modeinfo { display: grid; gap: 6px; }
   .kv { display: flex; justify-content: space-between; gap: 12px; }
-  .bar { position: sticky; bottom: 0; display: flex; gap: 12px; align-items: center; padding: 14px 0 4px; background: var(--surface); z-index: 5; }
-  .status { height: 56px; border: 0; border-radius: 16px; background: var(--s-high); color: var(--ink); display: flex; gap: 10px; align-items: center; padding: 0 18px;
-    cursor: pointer; min-width: 0; max-width: 62%; white-space: nowrap; overflow: hidden; }
+  .bar { position: sticky; bottom: 0; display: flex; gap: 12px; align-items: center; padding: 14px 0 20px; background: var(--surface); z-index: 5; }
+  .status { flex: 1; height: 56px; border: 0; border-radius: 16px; background: var(--s-high); color: var(--ink); display: flex; gap: 10px; align-items: center; padding: 0 18px;
+    cursor: pointer; min-width: 0; white-space: nowrap; overflow: hidden; }
   .status:hover:not(:disabled) { box-shadow: inset 0 0 0 100px var(--state); }
   .status:disabled { cursor: default; }
   .status.on { background: var(--primary-c); color: var(--on-primary-c); }

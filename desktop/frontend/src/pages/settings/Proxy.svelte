@@ -30,6 +30,13 @@
   );
   const credBad = $derived(!credentialOk.test(user) || !credentialOk.test(pass));
 
+  // Applied as you go, like every other setting: text fields when they lose focus or on Enter, switches and
+  // Random at once. An invalid value is not applied (the field shows it).
+  function apply() {
+    if (dirty && !credBad) void save();
+  }
+  const enter = (e: KeyboardEvent) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur();
+
   async function save() {
     const ns: engine.Settings = {
       ...settings,
@@ -40,6 +47,7 @@
   async function toggleHttp(on: boolean) {
     httpOn = on;
     if (on && !httpPort) httpPort = String(await Core.RandomPort(Number(port) || 0));
+    apply();
   }
 </script>
 
@@ -47,31 +55,31 @@
   <h3>{t("local_proxy")}</h3>
   <div class="grid">
     <div class="field"><label for="p-port">{t("socks_port")}</label>
-      <div class="row nowrap"><input id="p-port" class="mono" bind:value={port} />
-        <button class="btn" onclick={async () => (port = String(await Core.RandomPort(settings.inbound.http_port)))}>{t("random")}</button></div></div>
+      <div class="row nowrap"><input id="p-port" class="mono" bind:value={port} onblur={apply} onkeydown={enter} />
+        <button class="btn" onclick={async () => { port = String(await Core.RandomPort(settings.inbound.http_port)); apply(); }}>{t("random")}</button></div></div>
     <div class="field"><label for="p-user">{t("username")}</label>
-      <div class="row nowrap"><input id="p-user" class="mono" class:bad={!credentialOk.test(user)} bind:value={user} />
-        <button class="btn" onclick={async () => (user = await Core.RandomUser())}>{t("random")}</button></div></div>
+      <div class="row nowrap"><input id="p-user" class="mono" class:bad={!credentialOk.test(user)} bind:value={user} onblur={apply} onkeydown={enter} />
+        <button class="btn" onclick={async () => { user = await Core.RandomUser(); apply(); }}>{t("random")}</button></div></div>
     <div class="field"><label for="p-pass">{t("password")}</label>
-      <div class="row nowrap"><input id="p-pass" class="mono" class:bad={!credentialOk.test(pass)} type={showPass ? "text" : "password"} bind:value={pass} />
+      <div class="row nowrap"><input id="p-pass" class="mono" class:bad={!credentialOk.test(pass)} type={showPass ? "text" : "password"} bind:value={pass} onblur={apply} onkeydown={enter} />
         <button class="btn icon flat" title={showPass ? t("hide") : t("show")} onclick={() => (showPass = !showPass)}><Icon name={showPass ? "eyeoff" : "eye"} /></button>
-        <button class="btn" onclick={async () => (pass = await Core.RandomPassword())}>{t("random")}</button></div></div>
+        <button class="btn" onclick={async () => { pass = await Core.RandomPassword(); apply(); }}>{t("random")}</button></div></div>
   </div>
   {#if credBad}<div class="hint warn">{t("credential_rule")}</div>
   {:else if pass.length < 12}<div class="hint warn">{t("d_password_weak")}</div>{/if}
   <div class="hint">{t("credentials_hint")}</div>
-  <Switch label={t("udp")} checked={udp} hint={t("udp_hint")} onchange={(v) => (udp = v)} />
+  <Switch label={t("udp")} checked={udp} hint={t("udp_hint")} onchange={(v) => { udp = v; apply(); }} />
   <Switch label={t("http_proxy")} checked={httpOn} hint={t("http_hint")} onchange={toggleHttp} />
   {#if httpOn}
-    <div class="field narrow"><label for="p-http">{t("http_port")}</label><input id="p-http" class="mono" bind:value={httpPort} /></div>
+    <div class="field narrow"><label for="p-http">{t("http_port")}</label><input id="p-http" class="mono" bind:value={httpPort} onblur={apply} onkeydown={enter} /></div>
   {/if}
   <Switch label={t("share_lan")} checked={listen !== "127.0.0.1"} hint={lan.length ? t("d_share_lan_hint") : t("d_share_lan_none")}
-    disabled={!lan.length && listen === "127.0.0.1"} onchange={(on) => (listen = on ? lan[0] : "127.0.0.1")} />
+    disabled={!lan.length && listen === "127.0.0.1"} onchange={(on) => { listen = on ? lan[0] : "127.0.0.1"; apply(); }} />
   {#if listen !== "127.0.0.1"}
-    <div class="field narrow"><select bind:value={listen}>{#each lan.length ? lan : [listen] as a}<option value={a}>{a}</option>{/each}</select></div>
+    <div class="field narrow"><select bind:value={listen} onchange={apply}>{#each lan.length ? lan : [listen] as a}<option value={a}>{a}</option>{/each}</select></div>
     <div class="hint warn">{t("share_lan_warning")}</div>
   {/if}
-  <div class="row"><span class="grow"></span><button class="btn p" disabled={!dirty || credBad} onclick={save}>{t("save")}</button></div>
+  <div class="hint">{t("d_applies_now")}</div>
 </div>
 
 <style>

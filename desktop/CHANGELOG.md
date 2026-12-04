@@ -4,6 +4,22 @@ Each `## <version>` section becomes the GitHub release notes for the `desktop-v<
 (`tool/changelog.sh <version> desktop`). The Android app has its own changelog (`CHANGELOG.md`). Write for people
 using the app.
 
+## 0.1.10
+
+- Connect: the status bar spans the chain's column, with Switch and Start/Stop at its right end, and nothing shows
+  under it any more.
+- Servers: the actions (Test all, Share all, and one Add button for chains, groups, servers and imports) are in the
+  page header instead of floating buttons; Routing's Presets and Add rule moved to its header too. "Servers & chains"
+  is "Servers" in the side menu, which no longer has the logo.
+- Click a ping/country pill to test that chain, group or server; hover it to see the exit IP.
+- The active server is highlighted like the active chain; the empty-list hint lines up with its title; a long
+  chain or group name no longer pushes the editor's buttons out of view.
+- Tray icon shows the state by colour: dashed outline when stopped, teal when running, blue as the system proxy,
+  purple in TUN mode, red after an error.
+- No browser menu (Inspect, Print, Reload) on right-click any more; text fields keep cut/copy/paste.
+- Settings apply as you change them everywhere: the local proxy's fields when you leave them or press Enter (no
+  Save button).
+
 ## 0.1.9
 
 - Server groups: put 2–8 of your servers in a group and use it like one server, on its own, as a hop in a chain or

@@ -158,7 +158,7 @@
 </div>
 
 <style>
-  .ce { display: grid; gap: 10px; align-content: start; }
+  .ce { display: grid; gap: 10px; align-content: start; grid-template-columns: minmax(0, 1fr); min-width: 0; }
   .hops { display: grid; gap: 2px; }
   .end { display: flex; gap: 10px; align-items: center; color: var(--dim); font-size: 12px; padding: 4px 6px; }
   .enddot { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); margin: 0 9px 0 31px; }

@@ -17,7 +17,7 @@
 
   const nav: { id: Page; icon: string; label: string }[] = [
     { id: "connect", icon: "home", label: "d_nav_connect" },
-    { id: "servers", icon: "servers", label: "d_nav_servers" },
+    { id: "servers", icon: "servers", label: "d_nav_servers_short" },
     { id: "routing", icon: "routes", label: "title_routing" },
     { id: "stats", icon: "chart", label: "title_stats" },
     { id: "logs", icon: "log", label: "title_logs" },
@@ -34,14 +34,20 @@
   }
 
   const st = $derived(store.status);
+
+  // Backup for the CSS rule above: the webview's own menu (Inspect, Print, Reload) is never shown, except in
+  // text fields and on selected text, where it offers cut/copy/paste.
+  function oncontext(e: MouseEvent) {
+    const el = e.target as HTMLElement | null;
+    if (el && (el.isContentEditable || ["INPUT", "TEXTAREA"].includes(el.tagName))) return;
+    if (window.getSelection()?.toString()) return;
+    e.preventDefault();
+  }
 </script>
 
-<svelte:window onkeydown={onkey} />
+<svelte:window onkeydown={onkey} oncontextmenu={oncontext} />
 <div class="shell">
   <nav class="rail">
-    <div class="brand" title="sockmnezia">
-      <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="currentColor" d="M8,2h7v9.5l4.2,4.2a3.5,3.5 0,0 1,0 4.95l-0.35,0.35a3.5,3.5 0,0 1,-4.95 0L8,15.1V2z" /><path fill="var(--primary)" d="M10,5h3v1.5h-3z" /></svg>
-    </div>
     {#each nav as n}
       {#if n.id === "settings"}<span class="grow"></span>{/if}
       <button class="nav" class:on={store.page === n.id} onclick={() => (store.page = n.id)}>
@@ -50,7 +56,7 @@
       </button>
     {/each}
   </nav>
-  <main class="main" class:fill={store.page === "servers"}>
+  <main class="main" class:fill={store.page === "servers"} class:flush={store.page === "connect"}>
     {#if store.page === "connect"}<Connect />
     {:else if store.page === "servers"}<Servers />
     {:else if store.page === "stats"}<Stats />
@@ -66,8 +72,7 @@
 
 <style>
   .shell { display: grid; grid-template-columns: 88px 1fr; height: 100vh; background: var(--s); }
-  .rail { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 0 16px; min-height: 0; overflow: auto; }
-  .brand { width: 52px; height: 52px; border-radius: 16px; background: var(--primary); color: var(--on-primary); display: grid; place-items: center; margin-bottom: 20px; flex: none; }
+  .rail { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 20px 0 16px; min-height: 0; overflow: auto; }
   .nav { display: flex; flex-direction: column; align-items: center; gap: 4px; background: transparent; border: 0; cursor: pointer; color: var(--muted); padding: 4px 0 6px; width: 80px; }
   .ind { position: relative; width: 56px; height: 32px; border-radius: 16px; display: grid; place-items: center; }
   .nav:hover .ind { background: var(--state); }
@@ -79,6 +84,8 @@
   .grow { flex: 1; }
   .main { margin: 12px 12px 12px 0; background: var(--surface); border-radius: var(--r-island); padding: 28px 32px 20px; overflow: auto; min-width: 0; min-height: 0; }
   .main.fill { display: grid; }
+  /* Connect's action bar sticks to the bottom edge: no padding under it for content to show through. */
+  .main.flush { padding-bottom: 0; }
   /* Pages fade and rise in when opened instead of appearing at once (D43). */
   .main > :global(*) { animation: pagein 180ms cubic-bezier(0.2, 0, 0, 1); }
   @keyframes pagein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }

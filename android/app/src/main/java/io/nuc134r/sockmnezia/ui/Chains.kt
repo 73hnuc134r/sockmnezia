@@ -44,7 +44,15 @@ fun HopDot(amnezia: Boolean, label: String, modifier: Modifier = Modifier) {
 fun hopName(h: HopInfo): String = if (h.missing) stringResource(R.string.hop_missing) else h.name
 
 /** What is known about one hop for display: its country and last ping. */
-data class HopState(val country: String? = null, val ms: Long? = null, val failed: Boolean = false)
+data class HopState(
+    val country: String? = null,
+    val ms: Long? = null,
+    val failed: Boolean = false,
+    /** The last test's exit IP (long press on the pill), and how to test the hop again (tap); null: none. */
+    val ip: String? = null,
+    val onTest: (() -> Unit)? = null,
+    val testing: Boolean = false,
+)
 
 /** The hops top to bottom as a numbered rail: number, name, country+ping, then the pills (D43). Amnezia is "A". */
 @Composable
@@ -74,7 +82,11 @@ fun ChainStepper(hops: List<HopInfo>, modifier: Modifier = Modifier, state: (Int
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         HopTags(h, Modifier.weight(1f))
-                        CountryPing(st.country ?: h.country.takeIf { it.isNotBlank() }, st.ms, failed = st.failed, modifier = Modifier.padding(start = 6.dp))
+                        CountryPing(
+                            st.country ?: h.country.takeIf { it.isNotBlank() }, st.ms, failed = st.failed && !st.testing,
+                            text = if (st.testing) stringResource(R.string.conn_testing) else null,
+                            modifier = Modifier.padding(start = 6.dp).pingGestures(st.ip, enabled = !st.testing, onTest = st.onTest),
+                        )
                     }
                 }
             }

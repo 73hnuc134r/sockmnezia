@@ -46,6 +46,7 @@
     <string name="group_used_in">Used in: %1$s. Take it out of those chains to delete it.</string>
     <string name="group_share_hint">Other sockmnezia apps import it as a group; other apps import the servers.</string>
     <string name="import_groups">Groups: %1$s</string>
+    <string name="exit_ip">Exit IP: %1$s</string>
     <string name="your_rules">Your rules</string>
     <string name="first_match_wins">first match wins</string>
     <string name="not_matched">Not matched by any rule</string>

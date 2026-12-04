@@ -1,15 +1,29 @@
 <script lang="ts">
   import { t } from "../lib/i18n";
-  // Country code + the last test as a pill; failures dimmed red; nothing when untested.
-  let { ms = 0, error = "", testing = false, title = "", cc = "" }: { ms?: number; error?: string; testing?: boolean; title?: string; cc?: string } = $props();
+  // Country code + the last test as a pill; failures dimmed red; nothing when untested and not clickable.
+  // With ontest the pill is the test button (click), and its tooltip shows the exit IP of the last test.
+  let { ms = 0, error = "", testing = false, title = "", cc = "", ontest }: {
+    ms?: number; error?: string; testing?: boolean; title?: string; cc?: string; ontest?: () => void;
+  } = $props();
   const bad = $derived(!testing && !!error);
+  const tip = $derived([title, ontest ? t("d_click_to_test") : ""].filter(Boolean).join(" · "));
+  function run(e: Event) {
+    e.stopPropagation();
+    if (!testing) ontest?.();
+  }
 </script>
 
-{#if testing || error || ms > 0 || cc}
-<span class="ping" class:bad class:withcc={!!cc} {title}>
-  {#if cc}<span class="cc">{cc.toUpperCase()}</span>{/if}
-  {#if testing}{t("conn_testing")}{:else if error}{t("ping_failed")}{:else if ms > 0}{t("conn_ping", ms)}{/if}
-</span>
+{#if ontest}
+  <span class="ping btn-like" class:bad class:withcc={!!cc} title={tip} role="button" tabindex="0"
+    onclick={run} ondblclick={(e) => e.stopPropagation()} onkeydown={(e) => (e.key === "Enter" || e.key === " ") && run(e)}>
+    {#if cc}<span class="cc">{cc.toUpperCase()}</span>{/if}
+    {#if testing}{t("conn_testing")}{:else if error}{t("ping_failed")}{:else if ms > 0}{t("conn_ping", ms)}{:else}{t("test")}{/if}
+  </span>
+{:else if testing || error || ms > 0 || cc}
+  <span class="ping" class:bad class:withcc={!!cc} title={tip}>
+    {#if cc}<span class="cc">{cc.toUpperCase()}</span>{/if}
+    {#if testing}{t("conn_testing")}{:else if error}{t("ping_failed")}{:else if ms > 0}{t("conn_ping", ms)}{/if}
+  </span>
 {/if}
 
 <style>
@@ -17,4 +31,6 @@
     background: var(--s-high); color: var(--muted); font-variant-numeric: tabular-nums; }
   .withcc { padding-left: 4px; }
   .bad { background: color-mix(in srgb, var(--error) 16%, transparent); color: var(--error); }
+  .btn-like { cursor: pointer; }
+  .btn-like:hover { box-shadow: inset 0 0 0 100px var(--state); }
 </style>

@@ -39,6 +39,9 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
+/* No browser context menu (Inspect, Print, Reload) in the app; text fields keep cut/copy/paste (Wails). */
+html { --default-contextmenu: hide; }
+input, textarea, .selectable { --default-contextmenu: auto; }
 body { background: var(--s); color: var(--ink); font: 14px/1.43 var(--ui); overflow: hidden; user-select: none; }
 #app { height: 100%; }
 input, textarea, select, button { font: inherit; color: inherit; }
@@ -139,5 +142,7 @@ input[type="number"]::-webkit-inner-spin-button { display: none; }
 .scrim { position: fixed; inset: 0; z-index: 9; }
 .menu { position: absolute; z-index: 10; background: var(--s-low); border-radius: 12px; padding: 6px 0; box-shadow: var(--shadow-dlg); display: grid; min-width: 230px; }
 .menu.up { bottom: 64px; right: 0; }
+.menu:not(.up) { top: calc(100% + 4px); }
+.menu.right { right: 0; }
 .menu button { display: flex; gap: 12px; align-items: center; padding: 0 16px; height: 44px; background: transparent; border: 0; cursor: pointer; text-align: left; white-space: nowrap; }
 .menu button:hover { background: var(--state); }

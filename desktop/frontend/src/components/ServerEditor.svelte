@@ -212,8 +212,8 @@
 </div>
 
 <style>
-  .ed { display: grid; gap: 10px; align-content: start; }
-  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .ed { display: grid; gap: 10px; align-content: start; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
   .two:has(#f-port) { grid-template-columns: 1fr 90px; }
   .sect { margin-top: 6px; }
 </style>

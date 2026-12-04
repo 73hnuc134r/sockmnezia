@@ -545,7 +545,7 @@ private fun SwipeRow(shape: androidx.compose.ui.graphics.Shape, onTest: () -> Un
 private fun PingPill(last: TestResult?, testing: Boolean, onPrimary: Boolean = false, onTest: () -> Unit) {
     val country = last?.country?.takeIf { it.isNotBlank() }
     Box(
-        Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled = !testing, onClick = onTest),
+        Modifier.pingGestures(last?.ip, enabled = !testing, onTest = onTest),
     ) {
         when {
             testing -> CountryPing(null, null, text = stringResource(R.string.conn_testing), onPrimary = onPrimary)

@@ -73,6 +73,7 @@ import io.nuc134r.sockmnezia.ui.Section
 import io.nuc134r.sockmnezia.ui.act
 import io.nuc134r.sockmnezia.ui.errorText
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Semaphore
@@ -110,6 +111,7 @@ fun HomeScreen(nav: NavController) {
         onPauseOrDispose { }
     }
     var servers by remember { mutableStateOf(Core.lastServers) }
+    var testingHops by remember { mutableStateOf(setOf<String>()) }
     LaunchedEffect(revision) { runCatching { servers = Core.ownServers() } }
 
     Column(Modifier.fillMaxSize()) {
@@ -144,10 +146,23 @@ fun HomeScreen(nav: NavController) {
                 ChainStepper(status.hops, Modifier.padding(top = 4.dp)) { i ->
                     val h = status.hops[i]
                     val last = servers.firstOrNull { it.id == h.server }?.last
+                    val sid = h.server
                     HopState(
                         country = status.chainCountries.getOrNull(i)?.takeIf { it.isNotBlank() } ?: h.country.takeIf { it.isNotBlank() },
                         ms = last?.takeIf { it.ok }?.ms,
                         failed = last != null && !last.ok,
+                        ip = last?.ip?.takeIf { it.isNotBlank() },
+                        testing = sid != null && sid in testingHops,
+                        onTest = sid?.let { id ->
+                            {
+                                if (id !in testingHops) scope.launch {
+                                    testingHops = testingHops + id
+                                    runCatching { Core.testSaved(serverId = id) }
+                                    runCatching { servers = Core.ownServers() }
+                                    testingHops = testingHops - id
+                                }
+                            }
+                        },
                     )
                 }
                 status.chainError?.let { TipRow(errorText(ctx, it), warn = true) }

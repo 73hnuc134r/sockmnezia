@@ -3,6 +3,8 @@ package io.nuc134r.sockmnezia.ui
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -222,3 +224,17 @@ class FabVisibility {
 
 @Composable
 fun rememberFabVisibility() = androidx.compose.runtime.remember { FabVisibility() }
+
+/** A ping pill's gestures (D47): tap tests, long press shows the last test's exit IP in a snackbar. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+fun Modifier.pingGestures(ip: String?, enabled: Boolean = true, onTest: (() -> Unit)?): Modifier {
+    val snackbar = io.nuc134r.sockmnezia.ui.LocalSnackbar.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val label = stringResource(R.string.exit_ip, ip.orEmpty())
+    return this.clip(RoundedCornerShape(8.dp)).combinedClickable(
+        enabled = enabled && (onTest != null || !ip.isNullOrBlank()),
+        onClick = { onTest?.invoke() },
+        onLongClick = if (ip.isNullOrBlank()) null else ({ scope.launch { snackbar.showSnackbar(label, withDismissAction = true) } }),
+    )
+}

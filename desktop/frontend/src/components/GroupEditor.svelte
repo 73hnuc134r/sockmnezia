@@ -81,7 +81,7 @@
 </div>
 
 <style>
-  .ge { display: grid; gap: 10px; align-content: start; }
+  .ge { display: grid; gap: 10px; align-content: start; grid-template-columns: minmax(0, 1fr); min-width: 0; }
   .label { font-size: 12px; color: var(--muted); }
   .members { display: grid; gap: 2px; }
   .mem { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 12px; background: var(--s); cursor: pointer; min-width: 0; }

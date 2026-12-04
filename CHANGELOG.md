@@ -3,6 +3,10 @@
 Each `## <version>` section becomes the GitHub release notes for that tag (tool/changelog.sh) and is
 shown in the app's update card. Write for people using the app, not for developers.
 
+## 1.1.16
+
+- Ping pills: tap one to test that chain, group or server (also on Home); long-press it to see the exit IP.
+
 ## 1.1.15
 
 - Server groups: put 2–8 of your servers in a group and use it like one server, on its own or as a hop in a
