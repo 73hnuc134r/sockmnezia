@@ -1,5 +1,7 @@
 # sockmnezia
 
+to be updated
+
 An Android app that routes your traffic through **chains of proxy servers**: your **Amnezia Premium**
 subscription and/or **your own Xray-compatible servers**, in any order. Use it as a hardened **local
 SOCKS5/HTTP proxy** for apps that support one, or as a **VPN** for the whole phone or chosen apps.
