@@ -7,6 +7,10 @@ shown in the app's update card. Write for people using the app, not for develope
 
 - Servers list: tighter rows, and each host folds into one line (tap it to show its servers); the host of the
   server in use is marked with a check.
+- Server groups connect reliably: a member is no longer taken out by one slow check (three checks per round, 10 s
+  each), and starting waits until a member answers instead of blocking the first requests.
+- Group editor: each server shows its last check (country and ping); tap it to check again.
+- Check is also in the ⋮ menu of chains, groups and servers.
 
 ## 1.1.16
 

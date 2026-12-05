@@ -13,7 +13,9 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/xtls/xray-core/app/observatory"
 	"github.com/xtls/xray-core/core"
+	"github.com/xtls/xray-core/features/extension"
 	"github.com/xtls/xray-core/features/stats"
 	"github.com/xtls/xray-core/infra/conf/serial"
 
@@ -60,6 +62,29 @@ func Check(cfg []byte) error {
 		return err
 	}
 	return inst.Close()
+}
+
+// GroupLive reports whether the config's group probes found a live path yet; true when the config has no group
+// (no observatory).
+func (i *Instance) GroupLive() bool {
+	o, ok := i.inst.GetFeature(extension.ObservatoryType()).(extension.Observatory)
+	if !ok || o == nil {
+		return true
+	}
+	r, err := o.GetObservation(context.Background())
+	if err != nil {
+		return false
+	}
+	res, ok := r.(*observatory.ObservationResult)
+	if !ok {
+		return true
+	}
+	for _, st := range res.GetStatus() {
+		if st.GetAlive() {
+			return true
+		}
+	}
+	return false
 }
 
 // Close stops the instance and frees its ports.

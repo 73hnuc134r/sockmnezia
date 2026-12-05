@@ -196,6 +196,7 @@ fun SelectScreen(nav: NavController, pickHop: String? = null) {
     }
     /** Ping order: fastest first, failed and untested last. */
     fun pingKey(r: TestResult?): Long = if (r?.ok == true) r.ms else Long.MAX_VALUE
+    val labelTest = stringResource(R.string.test)
     val labelEdit = stringResource(R.string.chain_edit)
     val labelShare = stringResource(R.string.share)
     val labelDelete = stringResource(R.string.delete)
@@ -241,6 +242,7 @@ fun SelectScreen(nav: NavController, pickHop: String? = null) {
                                         onDone()
                                     },
                                     menu = listOf(
+                                        MenuAction(labelTest) { testChain(c) },
                                         MenuAction(labelEdit) { nav.navigate(Routes.chain(c.id)) },
                                         MenuAction(labelShare) { shareChain = c },
                                         MenuAction(labelDelete) { deleteChain = c },
@@ -276,6 +278,7 @@ fun SelectScreen(nav: NavController, pickHop: String? = null) {
                                         }
                                     },
                                     menu = listOf(
+                                        MenuAction(labelTest) { testGroup(g) },
                                         MenuAction(labelEdit) { nav.navigate(Routes.group(g.id)) },
                                         MenuAction(labelShare) { shareGroup = g },
                                         MenuAction(labelDelete) { deleteGroup = g },
@@ -362,6 +365,7 @@ fun SelectScreen(nav: NavController, pickHop: String? = null) {
                                         }
                                     },
                                     menu = listOf(
+                                        MenuAction(labelTest) { testServer(sv) },
                                         MenuAction(labelEdit) { nav.navigate(Routes.server(sv.id)) },
                                         MenuAction(labelShare) { shareServer = sv },
                                         MenuAction(labelDelete) { deleteServer = sv },
@@ -573,7 +577,7 @@ private fun SwipeRow(shape: androidx.compose.ui.graphics.Shape, onTest: () -> Un
 /** The last Test as a country+ping pill (the exit's country, also when it is the host's); tapping it runs a
  * test right away, failed or not. */
 @Composable
-private fun PingPill(last: TestResult?, testing: Boolean, onPrimary: Boolean = false, onTest: () -> Unit) {
+fun PingPill(last: TestResult?, testing: Boolean, onPrimary: Boolean = false, onTest: () -> Unit) {
     val country = last?.country?.takeIf { it.isNotBlank() }
     Box(
         Modifier.pingGestures(last?.ip, enabled = !testing, onTest = onTest),

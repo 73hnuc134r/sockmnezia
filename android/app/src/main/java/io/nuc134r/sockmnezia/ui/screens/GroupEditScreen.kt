@@ -59,6 +59,9 @@ import io.nuc134r.sockmnezia.ui.LocalSnackbar
 import io.nuc134r.sockmnezia.ui.Routes
 import io.nuc134r.sockmnezia.ui.Section
 import io.nuc134r.sockmnezia.ui.ServerTags
+import io.nuc134r.sockmnezia.ui.PingPill
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.launch
 import io.nuc134r.sockmnezia.ui.TipRow
 import io.nuc134r.sockmnezia.ui.act
 import io.nuc134r.sockmnezia.ui.rememberFabVisibility
@@ -81,6 +84,8 @@ fun GroupEditScreen(nav: NavController, id: String) {
     var strategy by rememberSaveable { mutableStateOf(GroupStrategy.FASTEST) }
     var members by rememberSaveable { mutableStateOf(listOf<String>()) }
     var servers by remember { mutableStateOf(Core.lastServers) }
+    /** Servers being tested from this screen. */
+    val testing = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
     var usedIn by remember { mutableStateOf(emptyList<String>()) }
     var active by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
@@ -130,6 +135,17 @@ fun GroupEditScreen(nav: NavController, id: String) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(s.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             ServerTags(s.protocol, s.security, s.network, s.port, onPrimary = on)
+                        }
+                        // The last Test of the server (also from the server list); tap to test it now.
+                        PingPill(s.last, testing[s.id] == true, onPrimary = on) {
+                            if (testing[s.id] != true) {
+                                testing[s.id] = true
+                                scope.launch {
+                                    withTimeoutOrNull(25_000L) { runCatching { Core.testSaved(serverId = s.id) } }
+                                    testing.remove(s.id)
+                                    runCatching { servers = Core.ownServers() }
+                                }
+                            }
                         }
                     }
                 }

@@ -512,8 +512,8 @@ func (e *Engine) Start(ctx context.Context) error {
 		}
 	}
 	e.mu.Lock()
-	defer e.mu.Unlock()
 	if e.inst != nil {
+		e.mu.Unlock()
 		return nil
 	}
 	err := e.startLocked()
@@ -521,7 +521,33 @@ func (e *Engine) Start(ctx context.Context) error {
 		e.sessionEndLocked(SessionStopped) // nothing runs any more
 	}
 	e.lastErr = Classify(err)
-	return e.lastErrOrNil()
+	inst, res := e.inst, e.lastErrOrNil()
+	e.mu.Unlock()
+	if res == nil {
+		waitGroupLive(ctx, inst, GroupStartWait)
+	}
+	return res
+}
+
+// GroupStartWait is how long Start waits for a group's first probe round to find a live path. Until then the
+// group sends nothing (fail-closed, D46), so the first requests and the exit check right after Start would fail.
+const GroupStartWait = 12 * time.Second
+
+// waitGroupLive returns when inst has a live group path, has no group, or after max (without the engine lock:
+// Status and Stop stay responsive). Instances in another process (the TUN service) are not waited for.
+func waitGroupLive(ctx context.Context, inst Instance, max time.Duration) {
+	g, ok := inst.(interface{ GroupLive() bool })
+	if !ok {
+		return
+	}
+	deadline := time.Now().Add(max)
+	for !g.GroupLive() && time.Now().Before(deadline) {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
 }
 
 func (e *Engine) lastErrOrNil() error {

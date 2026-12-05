@@ -662,7 +662,7 @@ func TestGroupOnly(t *testing.T) {
 		}
 	}
 	pc := m["burstObservatory"].(map[string]any)["pingConfig"].(map[string]any)
-	if pc["destination"] != probeURL || pc["interval"] != "3m0s" {
+	if pc["destination"] != probeURL || pc["interval"] != "1m0s" || pc["sampling"] != float64(3) || pc["timeout"] != "10s" {
 		t.Fatalf("probes: %v", pc)
 	}
 

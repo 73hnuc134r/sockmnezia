@@ -59,8 +59,10 @@ const (
 	MaxOutbounds = 24
 )
 
-// Probe is how Xray checks group members (burstObservatory): a request to URL through each path every
-// Interval, spread over the interval (D45: no bursts), the first round right at start.
+// Probe is how Xray checks group members (burstObservatory): ProbeSamples requests to URL through each path
+// every Interval, at random moments of it (D45: no bursts), the first round right at start. A path is live while
+// any of its last ProbeSamples requests (within two intervals) succeeded, so one slow or lost request does not
+// take it out (D50).
 type Probe struct {
 	URL      string
 	Interval time.Duration
@@ -68,6 +70,13 @@ type Probe struct {
 
 // DefaultProbeInterval is used when Probe.Interval is zero.
 const DefaultProbeInterval = 3 * time.Minute
+
+// ProbeSamples is the number of probe requests per path per interval; ProbeTimeout bounds each (a fresh
+// connection through a chain can take several seconds: several handshakes on a slow line).
+const (
+	ProbeSamples = 3
+	ProbeTimeout = 10 * time.Second
+)
 
 // MaxHops limits the chain length: every hop adds latency and a point of failure.
 const MaxHops = 5
@@ -620,7 +629,9 @@ func Build(s Spec) ([]byte, error) {
 		observatory = map[string]any{
 			"subjectSelector": []any{TagExitPrefix},
 			"pingConfig": map[string]any{
-				"destination": s.Probe.URL, "interval": iv.String(), "sampling": 1, "timeout": "5s", "httpMethod": "HEAD",
+				// Xray's interval is per sample: a round of ProbeSamples requests takes iv.
+				"destination": s.Probe.URL, "interval": (iv / ProbeSamples).String(), "sampling": ProbeSamples,
+				"timeout": ProbeTimeout.String(), "httpMethod": "HEAD",
 			},
 		}
 	}

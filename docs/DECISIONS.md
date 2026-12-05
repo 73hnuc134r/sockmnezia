@@ -543,3 +543,20 @@ the announced resolvers are public addresses, so nothing changes there.
 
 The desktop action bar (status, mode, switch, start/stop) moved from Connect to the bottom of every page; "Off" in
 the mode selector is now "SOCKS5" (apps use the proxy only when set up for it).
+
+## D50 · Group probes: three samples per round, 10 s each; Start waits for a live path (2026-12-05)
+
+Groups connected rarely although each member tested fine. Xray's burst observatory kept a single sample per
+member (`sampling: 1`) with a 5 s timeout: one slow request (a fresh connection through a chain does several
+handshakes) marked the member dead until the next round, minutes later, and with every member dead the balancer
+falls back to block (fail-closed, D46). Also, the first round runs only at start, so requests in the first seconds
+(including the app's own exit check) were blocked.
+
+Now each round (the same interval as before: 1 min on the desktop, 3 min on Android) sends three requests per member
+at random moments (Xray's `interval` is per sample, so it is set to a third of the round) with a 10 s timeout. A
+member is live while any of its last three requests within two rounds succeeded. Start (and Android's StartVPN)
+waits up to 12 s, without the engine lock, until a member is live, so the first requests have a path. The desktop
+TUN service runs its own Xray and is not waited for. The fallback stays block.
+
+In the server lists the ⋮ menu also has Check; the group editor shows each server's last test (country and ping)
+and tests it on a tap.

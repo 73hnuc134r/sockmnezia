@@ -9,6 +9,7 @@
   const tip = $derived([title, ontest ? t("d_click_to_test") : ""].filter(Boolean).join(" · "));
   function run(e: Event) {
     e.stopPropagation();
+    e.preventDefault(); // inside a <label> (group editor) a click would also toggle its checkbox
     if (!testing) ontest?.();
   }
 </script>

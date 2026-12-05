@@ -50,7 +50,7 @@ func TestGroups(t *testing.T) {
 		t.Fatalf("balancer: %v", bal)
 	}
 	pc := m["burstObservatory"].(map[string]any)["pingConfig"].(map[string]any)
-	if pc["destination"] != e.Snapshot().Options.ExitIPURL || pc["interval"] != "3m0s" {
+	if pc["destination"] != e.Snapshot().Options.ExitIPURL || pc["interval"] != "1m0s" || pc["sampling"] != float64(3) || pc["timeout"] != "10s" {
 		t.Fatalf("probes: %v", pc)
 	}
 

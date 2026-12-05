@@ -10,6 +10,9 @@ using the app.
   stronger section and host headers. Hosts fold into one line (click to show their servers); a filter opens them.
 - A little space between the status and the mode chip in the action bar.
 - No running dot on Connect in the sidebar any more: the status is always on screen.
+- Server groups connect reliably: a member is no longer taken out by one slow check (three checks per round, 10 s
+  each), and starting waits until a member answers instead of blocking the first requests.
+- Group editor: each server shows its last check (country and ping); click it to check again.
 
 ## 0.1.13
 

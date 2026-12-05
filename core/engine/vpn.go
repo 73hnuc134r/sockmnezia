@@ -186,7 +186,6 @@ func (e *Engine) StartVPN(ctx context.Context, fd int) error {
 		}
 	}
 	e.mu.Lock()
-	defer e.mu.Unlock()
 	// Xray's tun inbound reads the descriptor from this variable (xray.tun.fd, XRAY_TUN_FD).
 	os.Setenv("xray.tun.fd", strconv.Itoa(fd))
 	os.Setenv("XRAY_TUN_FD", strconv.Itoa(fd))
@@ -194,6 +193,11 @@ func (e *Engine) StartVPN(ctx context.Context, fd int) error {
 	err := e.restartLocked()
 	if err != nil {
 		e.vpnFD = -1
+	}
+	inst := e.inst
+	e.mu.Unlock()
+	if err == nil {
+		waitGroupLive(ctx, inst, GroupStartWait)
 	}
 	return err
 }

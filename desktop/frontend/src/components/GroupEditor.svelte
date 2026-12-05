@@ -4,6 +4,7 @@
   import { t } from "../lib/i18n";
   import Icon from "./Icon.svelte";
   import ServerTags from "./ServerTags.svelte";
+  import Ping from "./Ping.svelte";
 
   // Builds or edits a server group (D46; id = "" for a new one): a name, how a live server is chosen, 2–8 servers.
   let { id, onsaved, onshare, ondelete, oncancel }: {
@@ -67,6 +68,7 @@
         <input type="checkbox" checked={on} disabled={!on && members.length >= MaxGroup} onchange={() => toggle(s.id)} />
         <span class="grow ellipsis">{s.name}</span>
         <ServerTags protocol={s.protocol} security={s.security} network={s.network} port={s.port} />
+        <Ping cc={s.last && !s.last.error ? (s.last.country ?? "") : ""} ms={s.last?.ms ?? 0} error={s.last?.error ?? ""} testing={!!store.testing[`s:${s.id}`]} title={s.last?.ip ?? ""} ontest={() => store.test("", s.id)} />
       </label>
     {/each}
   </div>
@@ -86,5 +88,5 @@
   .members { display: grid; gap: 2px; }
   .mem { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 12px; background: var(--s); cursor: pointer; min-width: 0; }
   .mem.on { background: var(--primary-c); color: var(--on-primary-c); }
-  .mem.on :global(.pill) { background: color-mix(in srgb, var(--on-primary-c) 14%, transparent); color: var(--on-primary-c); }
+  .mem.on :global(.pill), .mem.on :global(.ping) { background: color-mix(in srgb, var(--on-primary-c) 14%, transparent); color: var(--on-primary-c); }
 </style>
