@@ -599,3 +599,11 @@ every row and the number picked on each host, so a collapsed host still tells. T
 without hosts (drag handle; on desktop also up/down buttons; pointer events, not HTML5 drag-and-drop, which the
 webview can take for file drops). Collapse/expand runs in 140 ms (was the 300 ms default).
 
+
+**Check timing over switching speed (owner, 2026-12-06).** Groups switch only as fast as the checks see a change:
+a member that comes back is used again after its next good sample (about a minute with the default 3-minute round
+of 3 samples); a member that dies can still count as live for a few minutes, because Xray keeps a member live
+while any recent sample succeeded. The priority loop itself reacts within a second of that status. This is
+accepted on purpose: avoiding DPI attention matters more than fast failover, and more frequent checks mean more
+TLS handshakes to the same servers (D45). Do not shorten the round or the validity window, or add a per-group
+interval, to make groups switch faster.
