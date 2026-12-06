@@ -4,18 +4,22 @@ package runner
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
+	"sort"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"time"
 
 	"github.com/xtls/xray-core/app/observatory"
 	"github.com/xtls/xray-core/core"
 	"github.com/xtls/xray-core/features/extension"
+	"github.com/xtls/xray-core/features/routing"
 	"github.com/xtls/xray-core/features/stats"
 	"github.com/xtls/xray-core/infra/conf/serial"
 
@@ -26,6 +30,7 @@ import (
 type Instance struct {
 	inst   *core.Instance
 	closed atomic.Bool
+	stop   chan struct{} // closed by Close: ends the priority loop
 }
 
 // Start loads cfg (JSON) and starts it. Listening errors (port in use) are returned here.
@@ -39,7 +44,7 @@ func Start(cfg []byte) (*Instance, error) {
 		reinstall()
 		return nil, fmt.Errorf("config: %w", err)
 	}
-	i := &Instance{inst: inst}
+	i := &Instance{inst: inst, stop: make(chan struct{})}
 	register(i) // before Start: core.New replaced the dialer globals
 	if err := inst.Start(); err != nil {
 		unregister(i)
@@ -47,7 +52,91 @@ func Start(cfg []byte) (*Instance, error) {
 		return nil, err
 	}
 	attachLog()
+	if bals := priorityBalancers(cfg); len(bals) > 0 {
+		go i.pinPriority(bals, time.Second)
+	}
 	return i, nil
+}
+
+// priorityBalancers returns the tags of cfg's balancers using xrayconf.StrategyPriority (roundRobin), with their
+// selector prefixes.
+func priorityBalancers(cfg []byte) map[string][]string {
+	var c struct {
+		Routing struct {
+			Balancers []struct {
+				Tag      string   `json:"tag"`
+				Selector []string `json:"selector"`
+				Strategy struct {
+					Type string `json:"type"`
+				} `json:"strategy"`
+			} `json:"balancers"`
+		} `json:"routing"`
+	}
+	if json.Unmarshal(cfg, &c) != nil {
+		return nil
+	}
+	out := map[string][]string{}
+	for _, b := range c.Routing.Balancers {
+		if b.Strategy.Type == "roundRobin" {
+			out[b.Tag] = b.Selector
+		}
+	}
+	return out
+}
+
+// pinPriority keeps each priority balancer on the first live path in tag order (exit-01 first: the group's
+// order), checking the probe results every interval; with no live path it clears the override, and the
+// balancer falls back to block (D51).
+func (i *Instance) pinPriority(bals map[string][]string, interval time.Duration) {
+	r, ok := i.inst.GetFeature(routing.RouterType()).(routing.BalancerOverrider)
+	if !ok {
+		return
+	}
+	pinned := map[string]string{}
+	t := time.NewTicker(interval)
+	defer t.Stop()
+	for {
+		paths := i.Paths()
+		sort.Slice(paths, func(a, b int) bool { return paths[a].Tag < paths[b].Tag })
+		for tag, sel := range bals {
+			want := ""
+			for _, p := range paths {
+				if p.Alive && hasPrefix(p.Tag, sel) {
+					want = p.Tag
+					break
+				}
+			}
+			if pinned[tag] != want {
+				if r.SetOverrideTarget(tag, want) == nil {
+					pinned[tag] = want
+				}
+			}
+		}
+		select {
+		case <-i.stop:
+			return
+		case <-t.C:
+		}
+	}
+}
+
+func hasPrefix(s string, prefixes []string) bool {
+	for _, p := range prefixes {
+		if strings.HasPrefix(s, p) {
+			return true
+		}
+	}
+	return false
+}
+
+// Pinned returns the path a priority balancer is pinned to ("" when none or no such balancer).
+func (i *Instance) Pinned(balancer string) string {
+	r, ok := i.inst.GetFeature(routing.RouterType()).(routing.BalancerOverrider)
+	if !ok {
+		return ""
+	}
+	t, _ := r.GetOverrideTarget(balancer)
+	return t
 }
 
 // Check loads cfg without starting anything (config validation by Xray itself).
@@ -120,6 +209,7 @@ func (i *Instance) Close() error {
 	if i.closed.Swap(true) {
 		return nil
 	}
+	close(i.stop)
 	unregister(i)
 	return i.inst.Close()
 }

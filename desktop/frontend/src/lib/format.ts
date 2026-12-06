@@ -44,3 +44,8 @@ export function countryName(cc?: string): string {
     return cc.toUpperCase();
   }
 }
+
+/** The string key of a group strategy's name ("fastest", "any" or "priority"). */
+export function strategyKey(s?: string): "group_fastest" | "group_any" | "group_priority" {
+  return s === "any" ? "group_any" : s === "priority" ? "group_priority" : "group_fastest";
+}

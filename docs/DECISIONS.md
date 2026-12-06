@@ -572,3 +572,30 @@ that include a group.
 While a group runs, Status fills its hop with the members answering the probes and, for "Fastest", the member the
 fastest live path uses (`exit-NN` follows the `Paths` order). Home / Connect show it on the group's hop in the
 stepper, and the Android notification title names it. Not in desktop TUN mode (Xray runs in the service).
+
+## D51 · Priority groups, hostname countries, one server picker (2026-12-06)
+
+**"First live one" (priority) groups.** Xray has no priority balancer strategy. The group's balancer uses
+`roundRobin` (it filters to live members when an observatory exists) and the runner pins it every second, through
+Xray's balancer override (`routing.BalancerOverrider`), to the first live `exit-NN` in tag order; tags follow the
+member order (`xrayconf.Paths`). An override is used even when its target is dead, so when no member is live the
+runner clears it and traffic falls back to block, as for the other strategies. The engine reports the first live
+path as the one in use; a group check reports the first member, in order, that answered. The loop runs wherever
+`runner.Start` runs, so the desktop TUN service gets it too. Rejected: rewriting the config and restarting Xray when
+a member goes up or down (drops connections, slow).
+
+**Hostname countries.** A server whose address is a name now gets a country too: the name is resolved with the
+system resolver and the first address (IPv4 preferred) is looked up in the geoip file. Results are cached (24 h when
+found, 1 h on failure) and the list waits at most 3 s for lookups, then shows what it has. Names under the reserved
+test domains (example.com/.net/.org, .test, .invalid, .localhost, .example) are never looked up. Privacy: this sends
+the server names to the local resolver (the ISP's, unless the system uses something else), even of hops that are
+normally only reached through earlier hops. The names were already sent when connecting directly; for later chain
+hops this is new, accepted as the cost of the feature (a country next to a name is what users asked for). The
+exit check still reports the real exit country.
+
+**One server picker.** The server list (pick one) and the group editor (pick several) use the same host bands and
+rows (Android `ui/ServerPicker.kt`, desktop `components/ServerList.svelte`); picking several shows a checkbox on
+every row and the number picked on each host, so a collapsed host still tells. The priority order is a flat list
+without hosts (drag handle; on desktop also up/down buttons; pointer events, not HTML5 drag-and-drop, which the
+webview can take for file drops). Collapse/expand runs in 140 ms (was the 300 ms default).
+

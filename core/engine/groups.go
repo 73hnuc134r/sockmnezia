@@ -17,9 +17,18 @@ const HopGroup = "group"
 
 // Group strategies as stored and shown.
 const (
-	GroupFastest = "fastest"
-	GroupAnyLive = "any"
+	GroupFastest  = "fastest"
+	GroupAnyLive  = "any"
+	GroupPriority = "priority" // the first live member in the group's order (D51)
 )
+
+// groupStrategy returns s if it is a known strategy, GroupFastest otherwise.
+func groupStrategy(s string) string {
+	if s == GroupAnyLive || s == GroupPriority {
+		return s
+	}
+	return GroupFastest
+}
 
 // GroupRef is the prefix TestSaved and LastTest take in place of a chain ID to name a group ("group:<id>").
 const GroupRef = "group:"
@@ -29,7 +38,7 @@ type Group struct {
 	ID       string   `json:"id"`
 	Name     string   `json:"name"`
 	Members  []string `json:"members"`  // OwnServer IDs, 2..xrayconf.MaxGroup
-	Strategy string   `json:"strategy"` // GroupFastest (default) or GroupAnyLive
+	Strategy string   `json:"strategy"` // GroupFastest (default), GroupAnyLive or GroupPriority
 }
 
 // GroupInfo is a group as the UI shows it.
@@ -53,8 +62,11 @@ func (e *Engine) groupLocked(id string) *Group {
 }
 
 func xrayStrategy(s string) string {
-	if s == GroupAnyLive {
+	switch s {
+	case GroupAnyLive:
 		return xrayconf.StrategyAnyLive
+	case GroupPriority:
+		return xrayconf.StrategyPriority
 	}
 	return xrayconf.StrategyFastest
 }
@@ -105,9 +117,7 @@ func (e *Engine) SaveGroup(g Group) (string, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	g.Name = strings.TrimSpace(g.Name)
-	if g.Strategy != GroupAnyLive {
-		g.Strategy = GroupFastest
-	}
+	g.Strategy = groupStrategy(g.Strategy)
 	if len(g.Members) < 2 || len(g.Members) > xrayconf.MaxGroup {
 		return "", &Error{Code: CodeInvalidSettings, Field: "members", Detail: fmt.Sprintf("a group has 2 to %d servers", xrayconf.MaxGroup)}
 	}

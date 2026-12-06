@@ -591,3 +591,83 @@ func TestGroupDialer(t *testing.T) {
 		t.Fatalf("group dialer: %q", body)
 	}
 }
+
+// priorityConfig is a group of two paths (exit-01 first) with the priority strategy: roundRobin pinned by the
+// runner to the first live path (D51). Probes go to probe.test through each path (a raw config: the product's
+// builder only probes public https URLs).
+func priorityConfig(port1, port2 int) []byte {
+	out := func(tag string, port int) map[string]any {
+		return map[string]any{"tag": tag, "protocol": "vless",
+			"settings": map[string]any{"vnext": []any{map[string]any{"address": "127.0.0.1", "port": port,
+				"users": []any{map[string]any{"id": testUUID, "encryption": "none"}}}}},
+			"streamSettings": map[string]any{"network": "ws", "security": "none", "wsSettings": map[string]any{"path": "/ws"}}}
+	}
+	cfg := map[string]any{
+		"log":       map[string]any{"loglevel": "warning"},
+		"outbounds": []any{out("exit-01", port1), out("exit-02", port2), map[string]any{"tag": "block", "protocol": "blackhole"}},
+		"routing": map[string]any{
+			"balancers": []any{map[string]any{"tag": "exit", "selector": []any{"exit-"}, "strategy": map[string]any{"type": "roundRobin"}, "fallbackTag": "block"}},
+			"rules":     []any{map[string]any{"network": "tcp,udp", "balancerTag": "exit"}},
+		},
+		"burstObservatory": map[string]any{"subjectSelector": []any{"exit-"},
+			"pingConfig": map[string]any{"destination": "http://probe.test/", "interval": "1m", "sampling": 1, "timeout": "5s"}},
+	}
+	b, _ := json.Marshal(cfg)
+	return b
+}
+
+func getVia(t *testing.T, inst *runner.Instance) string {
+	t.Helper()
+	resp, err := inst.HTTPClient(5 * time.Second).Get("http://target.test/")
+	if err != nil {
+		return "error: " + err.Error()
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(resp.Body)
+	return string(b)
+}
+
+func waitPinned(t *testing.T, inst *runner.Instance, want string) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for inst.Pinned("exit") != want {
+		if time.Now().After(deadline) {
+			t.Fatalf("pinned %q, want %q", inst.Pinned("exit"), want)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+}
+
+func TestPriorityGroup(t *testing.T) {
+	probe := httpTarget(t, "ok")
+	one, two := httpTarget(t, "one"), httpTarget(t, "two")
+	redir := func(target int) map[string]string {
+		return map[string]string{"probe.test": fmt.Sprintf("127.0.0.1:%d", probe), "target.test": fmt.Sprintf("127.0.0.1:%d", target)}
+	}
+	p1, _ := upstream(t, "ws", redir(one))
+	p2, _ := upstream(t, "ws", redir(two))
+
+	// Both live: always the first, although roundRobin alone would alternate.
+	inst, err := runner.Start(priorityConfig(p1, p2))
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitPinned(t, inst, "exit-01")
+	for range 4 {
+		if got := getVia(t, inst); got != "one" {
+			t.Fatalf("both live: %q", got)
+		}
+	}
+	inst.Close()
+
+	// The first is down: the second.
+	inst, err = runner.Start(priorityConfig(freePort(t), p2))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer inst.Close()
+	waitPinned(t, inst, "exit-02")
+	if got := getVia(t, inst); got != "two" {
+		t.Fatalf("first down: %q", got)
+	}
+}

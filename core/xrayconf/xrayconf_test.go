@@ -695,6 +695,11 @@ func TestGroupInChain(t *testing.T) {
 	if m["routing"].(map[string]any)["balancers"].([]any)[0].(map[string]any)["strategy"].(map[string]any)["type"] != StrategyAnyLive {
 		t.Fatal("strategy not kept")
 	}
+	// Priority (D51): roundRobin, still falling back to block, accepted by the audit (build checks it).
+	pm := build(t, Spec{Hops: []Hop{GroupHop([]links.Outbound{own(t, grpA), own(t, grpB)}, StrategyPriority)}, Inbound: goodIn, Probe: Probe{URL: probeURL}})
+	if pb := pm["routing"].(map[string]any)["balancers"].([]any)[0].(map[string]any); pb["strategy"].(map[string]any)["type"] != "roundRobin" || pb["fallbackTag"] != TagBlock {
+		t.Fatalf("priority balancer: %v", pb)
+	}
 
 	m = build(t, Spec{Hops: []Hop{OwnHop(own(t, vpsLink)), grp}, Inbound: goodIn, Probe: Probe{URL: probeURL}})
 	o = outs(m)

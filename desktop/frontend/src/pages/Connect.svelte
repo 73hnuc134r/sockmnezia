@@ -3,7 +3,7 @@
   import { Core, Desktop, type engine } from "../lib/api";
   import { store } from "../lib/store.svelte";
   import { t, tp } from "../lib/i18n";
-  import { bytes, countryName, duration, rate } from "../lib/format";
+  import { bytes, countryName, duration, rate, strategyKey } from "../lib/format";
   import { coreError, errorText } from "../lib/errors";
   import Icon from "../components/Icon.svelte";
   import ServerTags from "../components/ServerTags.svelte";
@@ -71,7 +71,7 @@
               <span class="grow hinfo">
                 <span class="ellipsis" class:warnc={h.missing}>{h.missing ? t("hop_missing") : h.name}</span>
                 {#if h.kind === "group"}
-                  <span class="tags"><Tag text={t("d_group_size", h.members?.length ?? 0)} tone="blue" /><Tag text={t(h.strategy === "any" ? "group_any" : "group_fastest")} /></span>
+                  <span class="tags"><Tag text={t("d_group_size", h.members?.length ?? 0)} tone="blue" /><Tag text={t(strategyKey(h.strategy))} /></span>
                   {#if h.running}
                     <!-- The running group: the server new connections use ("Fastest") and how many answer (D50). -->
                     {#if !h.live}<span class="small warnc">{t("group_none_live")}</span>

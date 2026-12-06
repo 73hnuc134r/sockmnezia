@@ -5,7 +5,6 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/nuc134r/sockmnezia/core/geo"
 	"github.com/nuc134r/sockmnezia/core/links"
 )
 
@@ -22,7 +21,7 @@ type ServerView struct {
 	Security string   `json:"security"`
 	UsedIn   []string `json:"used_in"` // names of the chains that use this server
 	Active   bool     `json:"active"`  // selected on its own (not as part of a chain)
-	// HostCountry is the geoip country of Address when it is an IP address ("" for names: never resolved).
+	// HostCountry is the geoip country of Address; a name is resolved first (hostgeo.go, D51).
 	HostCountry string      `json:"host_country,omitempty"`
 	Last        *TestResult `json:"last,omitempty"` // the last Test of this server
 }
@@ -30,13 +29,20 @@ type ServerView struct {
 // ServerViews lists saved servers in their saved order.
 func (e *Engine) ServerViews() []ServerView {
 	st := e.Snapshot()
+	var hosts []string
+	for _, o := range st.Own {
+		if o.Server != nil {
+			hosts = append(hosts, o.Server.Address)
+		}
+	}
+	countries := e.hostCountries(hosts)
 	out := []ServerView{}
 	for _, o := range st.Own {
 		v := ServerView{ID: o.ID, Name: o.Name, UsedIn: append([]string{}, e.ChainsUsing(o.ID)...), Active: o.ID == st.ActiveServer,
 			Last: e.LastTest("", o.ID)}
 		if o.Server != nil {
 			v.Protocol, v.Address, v.Port, v.Network, v.Security = o.Server.Protocol, o.Server.Address, o.Server.Port, o.Server.Network, o.Server.Security
-			v.HostCountry = geo.LookupCountry(e.GeoDir(), o.Server.Address) // IP literals only, no DNS
+			v.HostCountry = countries[o.Server.Address]
 		}
 		out = append(out, v)
 	}

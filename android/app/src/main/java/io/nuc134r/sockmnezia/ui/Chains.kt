@@ -211,6 +211,10 @@ fun GroupTags(size: Int, strategy: String, modifier: Modifier = Modifier, onPrim
     val (nbg, nfg) = neutralPill(onPrimary)
     Row(modifier, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
         Pill(androidx.compose.ui.res.pluralStringResource(R.plurals.servers_count, size, size), bg, fg)
-        Pill(stringResource(if (strategy == io.nuc134r.sockmnezia.core.GroupStrategy.ANY) R.string.group_any else R.string.group_fastest), nbg, nfg)
+        Pill(stringResource(when (strategy) {
+            io.nuc134r.sockmnezia.core.GroupStrategy.ANY -> R.string.group_any
+            io.nuc134r.sockmnezia.core.GroupStrategy.PRIORITY -> R.string.group_priority
+            else -> R.string.group_fastest
+        }), nbg, nfg)
     }
 }

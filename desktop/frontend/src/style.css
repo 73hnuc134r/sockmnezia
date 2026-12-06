@@ -146,3 +146,46 @@ input[type="number"]::-webkit-inner-spin-button { display: none; }
 .menu.right { right: 0; }
 .menu button { display: flex; gap: 12px; align-items: center; padding: 0 16px; height: 44px; background: transparent; border: 0; cursor: pointer; text-align: left; white-space: nowrap; }
 .menu button:hover { background: var(--state); }
+
+/* Server sheets (Servers page, group editor): one-line rows in columns (name, pills, port, ping); sections and
+   hosts are header bands (components/ServerList.svelte). Narrow sheets (the editor panel) wrap the pills under
+   the name. */
+.sheet { background: var(--s-lowest); border-radius: 20px; padding: 4px 0 8px; font-size: 13.5px; container-type: inline-size; }
+.sheet .sh { display: flex; align-items: baseline; gap: 8px; padding: 14px 16px 6px; font: 600 15px/20px var(--ui); color: var(--primary); }
+.sheet .sh:not(:first-child) { margin-top: 6px; border-top: 1px solid var(--line); }
+.sheet .n { font: 500 11px/16px var(--ui); background: var(--s-high); color: var(--muted); border-radius: 6px; padding: 0 6px; white-space: nowrap; }
+.sheet .hh { border: 0; font: inherit; cursor: pointer; width: calc(100% - 16px); text-align: left;
+  position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; margin: 6px 8px 2px; padding: 0 8px 0 10px;
+  height: 32px; border-radius: 10px; background: var(--s-high); color: var(--muted); }
+.sheet .hh:hover { box-shadow: inset 0 0 0 100px var(--state); }
+.sheet .hh.on { background: var(--primary-c); color: var(--on-primary-c); }
+.sheet .hh.on .host { color: inherit; }
+.sheet .hh.on .n { background: color-mix(in srgb, var(--on-primary-c) 14%, transparent); color: inherit; }
+.sheet .hh svg { flex: none; }
+.sheet .chev { display: inline-grid; transition: transform .1s; }
+.sheet .chev.open { transform: rotate(90deg); }
+.sheet .sum { display: inline-flex; gap: 3px; }
+.sheet .hh .host { color: var(--ink); font-weight: 600; font-size: 13px; }
+.sheet .tr { border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; font: inherit; width: calc(100% - 12px); margin: 0 6px;
+  display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 44px 92px; gap: 10px; align-items: center;
+  height: 36px; padding: 0 10px; border-radius: 10px; }
+.sheet .tr:hover { box-shadow: inset 0 0 0 100px var(--state); }
+.sheet .tr.active { background: var(--primary-c); color: var(--on-primary-c); }
+.sheet .tr .nm { display: flex; gap: 6px; align-items: center; min-width: 0; font-weight: 500; }
+.sheet .tr .nm svg { flex: none; }
+.sheet .pl { display: flex; gap: 4px; align-items: center; min-width: 0; overflow: hidden; white-space: nowrap; }
+.sheet .pl .tags { flex-wrap: nowrap; }
+.sheet .port { text-align: right; color: var(--muted); font-size: 12px; }
+.sheet .pg { display: flex; justify-content: flex-end; }
+.sheet .sel { outline: 2px solid var(--primary); outline-offset: -2px; }
+/* Pills on the selected (primary container) row: a light tint of its text colour, readable in both themes. */
+.sheet .tr.active .pill, .sheet .tr.active .ping { background: color-mix(in srgb, var(--on-primary-c) 14%, transparent); color: var(--on-primary-c); }
+.sheet .tr.active .port { color: inherit; opacity: .8; }
+.sheet .ccpill { display: inline-flex; gap: 5px; align-items: center; font: 500 12px/16px var(--ui); background: var(--s-lowest); color: var(--muted); border-radius: 8px; padding: 2px 8px 2px 4px; white-space: nowrap; }
+@container (max-width: 460px) {
+  .sheet .tr { grid-template-columns: minmax(0, 1fr) auto; height: auto; min-height: 36px; padding: 5px 10px; row-gap: 3px; }
+  .sheet .tr .pl { grid-row: 2; grid-column: 1; }
+  .sheet .tr .pg { grid-row: 1 / span 2; grid-column: 2; }
+  .sheet .tr .port { display: none; }
+  .sheet .hh .sum, .sheet .hh .ccname { display: none; }
+}

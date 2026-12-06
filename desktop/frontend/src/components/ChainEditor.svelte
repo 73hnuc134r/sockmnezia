@@ -3,6 +3,7 @@
   import { store } from "../lib/store.svelte";
   import { t } from "../lib/i18n";
   import { errorText } from "../lib/errors";
+  import { strategyKey } from "../lib/format";
   import Icon from "./Icon.svelte";
   import Tag from "./Tag.svelte";
   import ServerTags from "./ServerTags.svelte";
@@ -110,7 +111,7 @@
         <span class="dot" class:amz={hi.kind === "amnezia"}>{hi.kind === "amnezia" ? "A" : i + 1}</span>
         <span class="grow info">
           <span class="ellipsis" class:warnc={hi.missing}>{hi.missing ? t("hop_missing") : hi.name}</span>
-          {#if hi.kind === "group"}<span class="tags"><Tag text={t("d_group_size", hi.members?.length ?? 0)} tone="blue" /><Tag text={t(hi.strategy === "any" ? "group_any" : "group_fastest")} /></span>
+          {#if hi.kind === "group"}<span class="tags"><Tag text={t("d_group_size", hi.members?.length ?? 0)} tone="blue" /><Tag text={t(strategyKey(hi.strategy))} /></span>
           {:else if hi.kind === "amnezia"}<span><Tag text="Amnezia" tone="blue" />{#if hi.country}&nbsp;<span class="cc">{hi.country.toUpperCase()}</span>{/if}</span>
           {:else if !hi.missing}<ServerTags protocol={hi.protocol} security={hi.security} network={hi.network} port={hi.port ?? 0} />{/if}
         </span>

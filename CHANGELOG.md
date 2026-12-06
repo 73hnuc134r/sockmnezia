@@ -3,6 +3,15 @@
 Each `## <version>` section becomes the GitHub release notes for that tag (tool/changelog.sh) and is
 shown in the app's update card. Write for people using the app, not for developers.
 
+## 1.1.19
+
+- New group mode "First live one": traffic goes through the first server in your order that answers, and moves
+  back up as soon as a higher one answers again. Drag servers to set the order.
+- Picking servers for a group uses the same list as the server picker: grouped by host, with checkboxes and
+  the number picked on each host.
+- Servers with a domain name show their country too (the name is looked up through the system DNS).
+- Hosts open and close faster.
+
 ## 1.1.18
 
 - Group checks work while the proxy is stopped (they always failed then); a group check tries every server and

@@ -315,9 +315,7 @@ func (e *Engine) Import(text string, dryRun bool) (ImportResult, error) {
 	// Groups: an existing group with the same servers and strategy is reused, a new one is added once.
 	var groups []Group
 	groupFor := func(name, strategy string, ids []string) (id string, known bool) {
-		if strategy != GroupAnyLive {
-			strategy = GroupFastest
-		}
+		strategy = groupStrategy(strategy)
 		same := func(g Group) bool {
 			return g.Strategy == strategy && len(g.Members) == len(ids) && func() bool {
 				for _, m := range ids {

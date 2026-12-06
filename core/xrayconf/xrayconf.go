@@ -50,6 +50,11 @@ func GroupHop(members []links.Outbound, strategy string) Hop {
 const (
 	StrategyFastest = "leastPing" // the live member with the lowest probe delay
 	StrategyAnyLive = "random"    // any live member
+	// StrategyPriority: the first live member in the group's order. Xray has no such strategy: the balancer
+	// uses roundRobin (live members in turn), and runner pins it to the first live path in tag order (exit-01
+	// first) through Xray's balancer override; with no live path the override is cleared and the balancer falls
+	// back to block (D51).
+	StrategyPriority = "roundRobin"
 )
 
 // Group limits: members per group, and outbounds per config (a group before another hop repeats that hop once
@@ -1048,7 +1053,7 @@ func Audit(cfg []byte) error {
 			return errors.New("a balancer must fall back to block (fail-closed)")
 		}
 		st, _ := b["strategy"].(map[string]any)
-		if t := st["type"]; t != StrategyFastest && t != StrategyAnyLive {
+		if t := st["type"]; t != StrategyFastest && t != StrategyAnyLive && t != StrategyPriority {
 			return fmt.Errorf("balancer strategy %v is not allowed", t)
 		}
 		if err := auditSelector(b["selector"], c); err != nil {

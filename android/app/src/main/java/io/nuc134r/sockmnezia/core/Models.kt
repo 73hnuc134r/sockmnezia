@@ -24,6 +24,8 @@ object HopKind {
 object GroupStrategy {
     const val FASTEST = "fastest"
     const val ANY = "any"
+    /** The first live server in the group's order (D51). */
+    const val PRIORITY = "priority"
 }
 
 /** A group to save (no [id]: a new one). */

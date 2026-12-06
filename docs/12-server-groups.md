@@ -25,7 +25,7 @@ another with no action from the user. This is the setup operators hand out as on
 - **Servers & chains:** a group shows as its own row in a host-like island ("Group · 3 servers"), with each
   member's pills and its latest probe result (alive / dead, delay). Tap a member to edit it as before.
 - **Creating a group:** "Add → New group": name, pick servers (own servers only; Amnezia can't be a member),
-  strategy: *Fastest* (default, D46) or *Any live one*. Also offered when a chain hop is added ("Server or group").
+  strategy: *Fastest* (default, D46), *Any live one* or *First live one* (members in the user's order, D51). Also offered when a chain hop is added ("Server or group").
 - **Import:** a full Xray config with a balancer becomes a group of its outbounds (plus the servers themselves),
   named after the config / its remarks. A plain link list stays as before.
 - **In chains:** a group is used like a server in the chain editor. The Home hop rail shows the group with the
@@ -35,7 +35,7 @@ another with no action from the user. This is the setup operators hand out as on
 ## Config (`xrayconf`)
 
 - **Members:** one outbound per member, tags `hopN-mK`.
-- **Exit or only hop (phase 1):** a routing balancer `hopN` over `hopN-*`, strategy `leastPing` or `random`, the
+- **Exit or only hop (phase 1):** a routing balancer `hopN` over `hopN-*`, strategy `leastPing`, `random` or `roundRobin` pinned by the runner (*First live one*, D51), the
   final rule points at the balancer (`balancerTag`) instead of an outbound tag. Earlier hops are reached through
   `dialerProxy` on each member, as today.
 - **Group in the middle of a chain (phase 2):** `dialerProxy` must name an outbound, not a balancer. The next hop is
@@ -90,6 +90,6 @@ is about one request a minute, negligible next to keeping the tunnel open. Probe
 
 - Deleting a server that is in a group is **refused**, like deleting one used by a chain (error `server_in_use`,
   naming the group).
-- The default strategy is **Fastest** (`leastPing`); "Any live one" (`random`) stays available per group.
+- The default strategy is **Fastest** (`leastPing`); "Any live one" (`random`) stays available per group. Added later: "First live one" (D51).
 - The health check uses the **same URL as the exit-IP check** (`Options.ExitIPURL`), so probes look like the app's
   own checks and no extra host is contacted.

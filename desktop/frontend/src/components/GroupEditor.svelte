@@ -3,8 +3,8 @@
   import { store } from "../lib/store.svelte";
   import { t } from "../lib/i18n";
   import Icon from "./Icon.svelte";
-  import ServerTags from "./ServerTags.svelte";
   import Ping from "./Ping.svelte";
+  import ServerList from "./ServerList.svelte";
 
   // Builds or edits a server group (D46; id = "" for a new one): a name, how a live server is chosen, 2–8 servers.
   let { id, onsaved, onshare, ondelete, oncancel }: {
@@ -23,6 +23,30 @@
   let members = $state<string[]>((initial?.members ?? []).map((m) => m.server ?? "").filter(Boolean));
   const valid = $derived(members.length >= 2 && members.length <= MaxGroup);
   const st = $derived(store.status);
+
+  /** Moves a member in the priority order. */
+  function move(from: number, to: number) {
+    if (to < 0 || to >= members.length || from === to) return;
+    const m = [...members];
+    m.splice(to, 0, m.splice(from, 1)[0]);
+    members = m;
+  }
+
+  // Dragging a row's handle in the priority order (pointer events: no HTML5 drag-and-drop, which the webview may
+  // take for file drops). The row moves to wherever the pointer is over another row.
+  let dragging = $state<string | null>(null);
+  let orderEl = $state<HTMLElement | null>(null);
+  function dragStart(e: PointerEvent, sid: string) {
+    dragging = sid;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  }
+  function dragMove(e: PointerEvent) {
+    if (!dragging || !orderEl) return;
+    const rows = [...orderEl.querySelectorAll<HTMLElement>(".ord")];
+    const to = rows.findIndex((r) => { const b = r.getBoundingClientRect(); return e.clientY >= b.top && e.clientY < b.bottom; });
+    const from = members.indexOf(dragging);
+    if (to >= 0 && from >= 0 && to !== from) move(from, to);
+  }
 
   function toggle(sid: string) {
     if (members.includes(sid)) members = members.filter((m) => m !== sid);
@@ -53,24 +77,40 @@
   </div>
   <div class="field">
     <span class="label">{t("group_strategy")}</span>
-    <div class="seg" style="justify-self:start">
+    <div class="seg strat">
       <button class:on={strategy === "fastest"} onclick={() => (strategy = "fastest")}>{t("group_fastest")}</button>
       <button class:on={strategy === "any"} onclick={() => (strategy = "any")}>{t("group_any")}</button>
+      <button class:on={strategy === "priority"} onclick={() => (strategy = "priority")}>{t("group_priority")}</button>
     </div>
-    <span class="hint">{t(strategy === "any" ? "group_any_hint" : "group_fastest_hint")}</span>
+    <span class="hint">{t(strategy === "any" ? "group_any_hint" : strategy === "priority" ? "group_priority_hint" : "group_fastest_hint")}</span>
   </div>
+  {#if strategy === "priority" && members.length}
+    <!-- The order is the point here, so a flat list without hosts. -->
+    <div class="cap">{t("group_order")}</div>
+    <div class="hint">{t("group_order_hint")}</div>
+    <div class="order" bind:this={orderEl}>
+      {#each members as sid, i (sid)}
+        {@const s = store.servers.find((x) => x.id === sid)}
+        <div class="ord" class:drag={dragging === sid}>
+          <span class="handle" title={t("group_drag")} role="button" tabindex="-1"
+            onpointerdown={(e) => dragStart(e, sid)} onpointermove={dragMove} onpointerup={() => (dragging = null)} onpointercancel={() => (dragging = null)}><Icon name="drag" size={18} /></span>
+          <span class="num">{i + 1}</span>
+          <span class="grow ellipsis">{s?.name ?? sid}</span>
+          {#if s}
+            <Ping cc={s.last && !s.last.error ? (s.last.country ?? "") : ""} ms={s.last?.ms ?? 0} error={s.last?.error ?? ""} testing={!!store.testing[`s:${s.id}`]} title={s.last?.ip ?? ""} ontest={() => store.test("", s.id)} />
+          {/if}
+          <span class="ud">
+            <button class="btn icon flat xs" title={t("move_up")} disabled={i === 0} onclick={() => move(i, i - 1)}><Icon name="up" size={16} /></button>
+            <button class="btn icon flat xs" title={t("move_down")} disabled={i === members.length - 1} onclick={() => move(i, i + 1)}><Icon name="down" size={16} /></button>
+          </span>
+        </div>
+      {/each}
+    </div>
+  {/if}
   <div class="cap">{t("group_members", members.length, MaxGroup)}</div>
   {#if store.servers.length < 2}<div class="hint">{t("group_need_servers")}</div>{/if}
-  <div class="members">
-    {#each store.servers as s (s.id)}
-      {@const on = members.includes(s.id)}
-      <label class="mem" class:on>
-        <input type="checkbox" checked={on} disabled={!on && members.length >= MaxGroup} onchange={() => toggle(s.id)} />
-        <span class="grow ellipsis">{s.name}</span>
-        <ServerTags protocol={s.protocol} security={s.security} network={s.network} port={s.port} />
-        <Ping cc={s.last && !s.last.error ? (s.last.country ?? "") : ""} ms={s.last?.ms ?? 0} error={s.last?.error ?? ""} testing={!!store.testing[`s:${s.id}`]} title={s.last?.ip ?? ""} ontest={() => store.test("", s.id)} />
-      </label>
-    {/each}
+  <div class="sheet">
+    <ServerList servers={store.servers} picked={members} max={MaxGroup} onpick={toggle} />
   </div>
   <div class="hint">{t("group_fail_closed")}</div>
   {#if saved?.used_in?.length}<div class="hint">{t("group_used_in", saved.used_in.join(", "))}</div>{/if}
@@ -85,8 +125,16 @@
 <style>
   .ge { display: grid; gap: 10px; align-content: start; grid-template-columns: minmax(0, 1fr); min-width: 0; }
   .label { font-size: 12px; color: var(--muted); }
-  .members { display: grid; gap: 2px; }
-  .mem { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 12px; background: var(--s); cursor: pointer; min-width: 0; }
-  .mem.on { background: var(--primary-c); color: var(--on-primary-c); }
-  .mem.on :global(.pill), .mem.on :global(.ping) { background: color-mix(in srgb, var(--on-primary-c) 14%, transparent); color: var(--on-primary-c); }
+  .sheet { padding: 2px 0 6px; }
+  /* Three equal parts across the panel; a label never wraps. */
+  .strat { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .strat button { justify-content: center; padding: 0 8px; white-space: nowrap; font-size: 13px; gap: 4px; }
+  .order { display: grid; gap: 2px; user-select: none; }
+  .ord { display: flex; gap: 8px; align-items: center; padding: 4px 6px 4px 4px; border-radius: 12px; background: var(--s); min-width: 0; }
+  .ord.drag { background: var(--secondary-c); color: var(--on-secondary-c); box-shadow: 0 2px 8px rgb(0 0 0 / .18); }
+  .handle { display: inline-grid; place-items: center; width: 28px; height: 32px; cursor: grab; color: var(--muted); touch-action: none; flex: none; }
+  .ord.drag .handle { cursor: grabbing; color: inherit; }
+  .num { font: 600 13px/16px var(--ui); color: var(--primary); min-width: 14px; text-align: center; }
+  .ud { display: inline-flex; flex: none; }
+  .btn.xs { width: 28px; height: 28px; }
 </style>

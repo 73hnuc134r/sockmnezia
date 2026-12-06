@@ -194,8 +194,6 @@ fun SelectScreen(nav: NavController, pickHop: String? = null) {
             .map { t -> async { sem.withPermit { t() } } }.awaitAll()
         testingAll = false
     }
-    /** Ping order: fastest first, failed and untested last. */
-    fun pingKey(r: TestResult?): Long = if (r?.ok == true) r.ms else Long.MAX_VALUE
     val labelTest = stringResource(R.string.test)
     val labelEdit = stringResource(R.string.chain_edit)
     val labelShare = stringResource(R.string.share)
@@ -305,75 +303,35 @@ fun SelectScreen(nav: NavController, pickHop: String? = null) {
             item(key = "empty") { Island(Modifier.animateItem()) { TipRow(stringResource(R.string.selector_no_servers)) } }
         }
         // One island per host (domain or IP): in the order hosts first appear, or by their fastest server.
-        val groups = servers.groupBy { it.address }.entries.toList().let { g ->
-            if (sort == "ping") g.sortedBy { e -> e.value.minOf { pingKey(it.last) } } else g
-        }
-        items(groups, key = { "host:" + it.key }) { (host, group) ->
-            val rows = if (sort == "ping") group.sortedBy { pingKey(it.last) } else group
-            val country = group.first().hostCountry
+        items(hostGroups(servers, sort == "ping"), key = { "host:" + it.first }) { (host, rows) ->
             val open = expanded[host] == true
-            val hasActive = !picking && group.any { it.active }
-            Island(Modifier.animateItem(), compact = true) {
-                // The host header: tap to show or hide its servers (all hidden at first). A check marks the host of
-                // the server in use while it is hidden.
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).clickable { expanded[host] = !open }
-                        .padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(
-                            if (hasActive) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                        ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            if (hasActive) Icons.Default.Check else DnsIcon, null, Modifier.size(18.dp),
-                            tint = if (hasActive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                        Text(host, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(
-                            pluralStringResource(R.plurals.servers_count, group.size, group.size),
-                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    CountryPing(country.takeIf { it.isNotBlank() }, null, text = countryName(country))
-                    val turn by animateFloatAsState(if (open) 90f else 0f, label = "chevron")
-                    Icon(
-                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        stringResource(if (open) R.string.collapse else R.string.expand),
-                        Modifier.padding(start = 4.dp).size(24.dp).rotate(turn),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (open) {
-                    Spacer(Modifier.height(4.dp))
-                    rows.forEachIndexed { i, sv ->
-                        androidx.compose.runtime.key(sv.id) {
-                            val selected = !picking && sv.active
-                            SwipeRow(groupShape(i, rows.size), onTest = { testServer(sv) }, onDelete = { deleteServer = sv }) {
-                                ListRow(
-                                    i, rows.size, selected = selected, title = sv.name,
-                                    onClick = {
-                                        if (picking) {
-                                            pick("server:${sv.id}")
-                                        } else {
-                                            scope.act(ctx, snackbar) { Core.setActiveServer(sv.id) }
-                                            onDone()
-                                        }
-                                    },
-                                    menu = listOf(
-                                        MenuAction(labelTest) { testServer(sv) },
-                                        MenuAction(labelEdit) { nav.navigate(Routes.server(sv.id)) },
-                                        MenuAction(labelShare) { shareServer = sv },
-                                        MenuAction(labelDelete) { deleteServer = sv },
-                                    ),
-                                    details = { ServerTags(sv.protocol, sv.security, sv.network, sv.port, it, onPrimary = selected) },
-                                    pill = { PingPill(sv.last, running["s:${sv.id}"] == true, onPrimary = selected) { testServer(sv) } },
-                                )
-                            }
+            HostIsland(
+                host, rows, open, onToggle = { expanded[host] = !open }, modifier = Modifier.animateItem(),
+                marked = !picking && rows.any { it.active },
+            ) {
+                rows.forEachIndexed { i, sv ->
+                    androidx.compose.runtime.key(sv.id) {
+                        val selected = !picking && sv.active
+                        SwipeRow(groupShape(i, rows.size), onTest = { testServer(sv) }, onDelete = { deleteServer = sv }) {
+                            ListRow(
+                                i, rows.size, selected = selected, title = sv.name,
+                                onClick = {
+                                    if (picking) {
+                                        pick("server:${sv.id}")
+                                    } else {
+                                        scope.act(ctx, snackbar) { Core.setActiveServer(sv.id) }
+                                        onDone()
+                                    }
+                                },
+                                menu = listOf(
+                                    MenuAction(labelTest) { testServer(sv) },
+                                    MenuAction(labelEdit) { nav.navigate(Routes.server(sv.id)) },
+                                    MenuAction(labelShare) { shareServer = sv },
+                                    MenuAction(labelDelete) { deleteServer = sv },
+                                ),
+                                details = { ServerTags(sv.protocol, sv.security, sv.network, sv.port, it, onPrimary = selected) },
+                                pill = { PingPill(sv.last, running["s:${sv.id}"] == true, onPrimary = selected) { testServer(sv) } },
+                            )
                         }
                     }
                 }

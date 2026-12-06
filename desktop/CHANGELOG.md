@@ -4,6 +4,15 @@ Each `## <version>` section becomes the GitHub release notes for the `desktop-v<
 (`tool/changelog.sh <version> desktop`). The Android app has its own changelog (`CHANGELOG.md`). Write for people
 using the app.
 
+## 0.1.16
+
+- New group mode "First live one": traffic goes through the first server in your order that answers, and moves
+  back up as soon as a higher one answers again. Drag servers (or use the arrows) to set the order.
+- Picking servers for a group uses the same list as the server picker: grouped by host, with checkboxes and
+  the number picked on each host.
+- Servers with a domain name show their country too (the name is looked up through the system DNS).
+- Hosts open and close faster.
+
 ## 0.1.15
 
 - Group checks work while the proxy is stopped (they always failed then); a group check tries every server and

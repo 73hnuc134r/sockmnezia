@@ -33,6 +33,9 @@ import androidx.compose.ui.unit.sp
 import io.nuc134r.sockmnezia.R
 import io.nuc134r.sockmnezia.ui.theme.LocalLevels
 
+/** Duration of an island growing or shrinking (a host opening or closing): quick, so a tap feels immediate. */
+const val IslandAnimMs = 140
+
 /** Gap between the rows of a group inside an island. */
 val GroupGap = 2.dp
 
@@ -51,7 +54,7 @@ fun Island(
             .padding(horizontal = 12.dp, vertical = if (compact) 4.dp else 6.dp)
             .clip(RoundedCornerShape(if (compact) 24.dp else 28.dp))
             .background(LocalLevels.current.island)
-            .animateContentSize()
+            .animateContentSize(androidx.compose.animation.core.tween(IslandAnimMs, easing = androidx.compose.animation.core.FastOutSlowInEasing))
             .padding(start = 8.dp, end = 8.dp, top = if (title != null || trailing != null) (if (compact) 10.dp else 14.dp) else (if (compact) 6.dp else 8.dp), bottom = if (compact) 6.dp else 8.dp),
         verticalArrangement = Arrangement.spacedBy(GroupGap),
     ) {

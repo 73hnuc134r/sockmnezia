@@ -109,7 +109,7 @@ export interface Group {
     "members": string[] | null;
 
     /**
-     * GroupFastest (default) or GroupAnyLive
+     * GroupFastest (default), GroupAnyLive or GroupPriority
      */
     "strategy": string;
 }
@@ -322,7 +322,7 @@ export interface ServerView {
     "active": boolean;
 
     /**
-     * HostCountry is the geoip country of Address when it is an IP address ("" for names: never resolved).
+     * HostCountry is the geoip country of Address; a name is resolved first (hostgeo.go, D51).
      */
     "host_country"?: string;
 

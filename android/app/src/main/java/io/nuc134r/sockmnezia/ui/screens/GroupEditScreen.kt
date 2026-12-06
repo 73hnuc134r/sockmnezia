@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -60,6 +61,11 @@ import io.nuc134r.sockmnezia.ui.Routes
 import io.nuc134r.sockmnezia.ui.Section
 import io.nuc134r.sockmnezia.ui.ServerTags
 import io.nuc134r.sockmnezia.ui.PingPill
+import io.nuc134r.sockmnezia.ui.DragIcon
+import io.nuc134r.sockmnezia.ui.HostIsland
+import io.nuc134r.sockmnezia.ui.PickRow
+import io.nuc134r.sockmnezia.ui.ReorderColumn
+import io.nuc134r.sockmnezia.ui.hostGroups
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 import io.nuc134r.sockmnezia.ui.TipRow
@@ -87,6 +93,8 @@ fun GroupEditScreen(nav: NavController, id: String) {
     /** Servers being tested from this screen. */
     val testing = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
     var usedIn by remember { mutableStateOf(emptyList<String>()) }
+    /** Hosts shown open; all collapsed at first. */
+    val expanded = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
     var active by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     var sharing by remember { mutableStateOf(false) }
@@ -115,37 +123,66 @@ fun GroupEditScreen(nav: NavController, id: String) {
                     placeholder = { Text(stringResource(R.string.group_name_hint)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
                 Text(stringResource(R.string.group_strategy))
+                val strategies = listOf(
+                    GroupStrategy.FASTEST to R.string.group_fastest, GroupStrategy.ANY to R.string.group_any,
+                    GroupStrategy.PRIORITY to R.string.group_priority,
+                )
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    listOf(GroupStrategy.FASTEST to R.string.group_fastest, GroupStrategy.ANY to R.string.group_any).forEachIndexed { i, (v, label) ->
-                        SegmentedButton(selected = strategy == v, onClick = { strategy = v }, shape = SegmentedButtonDefaults.itemShape(i, 2)) {
+                    strategies.forEachIndexed { i, (v, label) ->
+                        SegmentedButton(selected = strategy == v, onClick = { strategy = v }, shape = SegmentedButtonDefaults.itemShape(i, strategies.size)) {
                             Text(stringResource(label), maxLines = 1)
                         }
                     }
                 }
-                Hint(stringResource(if (strategy == GroupStrategy.ANY) R.string.group_any_hint else R.string.group_fastest_hint))
+                Hint(stringResource(when (strategy) {
+                    GroupStrategy.ANY -> R.string.group_any_hint
+                    GroupStrategy.PRIORITY -> R.string.group_priority_hint
+                    else -> R.string.group_fastest_hint
+                }))
             }
-            Island(title = stringResource(R.string.group_members, members.size, MaxGroup)) {
-                if (servers.size < 2) TipRow(stringResource(R.string.group_need_servers))
-                servers.forEachIndexed { i, s ->
-                    val on = s.id in members
-                    GroupRow(i, servers.size, selected = on, onClick = {
-                        members = if (on) members - s.id else if (members.size < MaxGroup) members + s.id else members
-                    }) {
-                        Checkbox(on, null)
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(s.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            ServerTags(s.protocol, s.security, s.network, s.port, onPrimary = on)
-                        }
-                        // The last Test of the server (also from the server list); tap to test it now.
-                        PingPill(s.last, testing[s.id] == true, onPrimary = on) {
-                            if (testing[s.id] != true) {
-                                testing[s.id] = true
-                                scope.launch {
-                                    withTimeoutOrNull(25_000L) { runCatching { Core.testSaved(serverId = s.id) } }
-                                    testing.remove(s.id)
-                                    runCatching { servers = Core.ownServers() }
-                                }
+            fun toggle(sid: String) {
+                members = if (sid in members) members - sid else if (members.size < MaxGroup) members + sid else members
+            }
+            fun testOne(sid: String) {
+                if (testing[sid] == true) return
+                testing[sid] = true
+                scope.launch {
+                    withTimeoutOrNull(25_000L) { runCatching { Core.testSaved(serverId = sid) } }
+                    testing.remove(sid)
+                    runCatching { servers = Core.ownServers() }
+                }
+            }
+            // Priority: the picked servers in order, reordered by dragging (no grouping: the order is the point).
+            if (strategy == GroupStrategy.PRIORITY && members.isNotEmpty()) {
+                Island(title = stringResource(R.string.group_order)) {
+                    Hint(stringResource(R.string.group_order_hint), modifier = Modifier.padding(horizontal = 8.dp))
+                    ReorderColumn(members, onMove = { from, to ->
+                        members = members.toMutableList().apply { add(to, removeAt(from)) }
+                    }) { i, sid, dragging, handle ->
+                        val s = servers.firstOrNull { it.id == sid }
+                        GroupRow(i, members.size, selected = dragging, compact = true) {
+                            Text("${i + 1}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(s?.name ?: sid, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (s != null) ServerTags(s.protocol, s.security, s.network, s.port)
                             }
+                            if (s != null) PingPill(s.last, testing[sid] == true) { testOne(sid) }
+                            Icon(DragIcon, stringResource(R.string.group_drag), handle.size(40.dp).padding(8.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+            // The servers to pick from: the same host islands as the server list, with checkboxes.
+            Section(stringResource(R.string.group_members, members.size, MaxGroup)) {
+                if (servers.size < 2) TipRow(stringResource(R.string.group_need_servers))
+            }
+            hostGroups(servers, byPing = false).forEach { (host, rows) ->
+                val open = expanded[host] == true
+                HostIsland(host, rows, open, onToggle = { expanded[host] = !open }, picked = rows.count { it.id in members }) {
+                    rows.forEachIndexed { i, s ->
+                        val on = s.id in members
+                        PickRow(i, rows.size, s, on, onToggle = { toggle(s.id) }) {
+                            PingPill(s.last, testing[s.id] == true, onPrimary = on) { testOne(s.id) }
                         }
                     }
                 }

@@ -54,6 +54,7 @@ type Engine struct {
 	updProg    atomic.Pointer[DownloadProgress] // progress of the running app update download
 	lastUpdate *Update                          // the newest release from the last CheckUpdate
 	geoProg    atomic.Pointer[geo.Progress]     // progress of the running geo update, nil when none runs
+	hostGeo    hostGeoCache                     // host name -> country (hostgeo.go)
 }
 
 // Open loads (or creates) the state in dir.
@@ -705,7 +706,7 @@ func (e *Engine) Status() Status {
 		if len(s.Chain) > 0 {
 			s.ChainCountries = make([]string, len(s.Chain))
 			for i, addr := range s.Chain {
-				s.ChainCountries[i] = geo.LookupCountry(e.GeoDir(), addr)
+				s.ChainCountries[i] = e.cachedHostCountry(addr)
 			}
 		}
 	}
@@ -750,6 +751,14 @@ func (e *Engine) groupHopsLocked(c *Chain, hops []HopInfo) {
 	for i := range live {
 		live[i] = map[int]bool{}
 	}
+	// The path new connections use: "Fastest" the lowest delay, "Priority" the first live one in order (the
+	// runner pins it, D51); "Any live one" none in particular.
+	strategy := ""
+	for _, h := range hops {
+		if h.Kind == HopGroup {
+			strategy = h.Strategy
+		}
+	}
 	best, bestMs := -1, int64(0)
 	for n, p := range paths {
 		st := byTag[fmt.Sprintf("%s%02d", xrayconf.TagExitPrefix, n+1)]
@@ -759,7 +768,7 @@ func (e *Engine) groupHopsLocked(c *Chain, hops []HopInfo) {
 		for i, k := range p {
 			live[i][k] = true
 		}
-		if best < 0 || st.Ms < bestMs {
+		if best < 0 || (strategy != GroupPriority && st.Ms < bestMs) {
 			best, bestMs = n, st.Ms
 		}
 	}
@@ -770,7 +779,7 @@ func (e *Engine) groupHopsLocked(c *Chain, hops []HopInfo) {
 		}
 		h.Running = true
 		h.Live = len(live[i])
-		if best >= 0 && h.Strategy != GroupAnyLive {
+		if best >= 0 && strategy != GroupAnyLive {
 			if k := paths[best][i]; k < len(h.Members) {
 				h.InUse, h.InUseMs = h.Members[k].Name, bestMs
 			}
@@ -886,29 +895,40 @@ func (e *Engine) testHops(ctx context.Context, c *Chain) (ip string, ms int64, c
 	}
 	// A group: every path at once, like the group's own probes; the result is the fastest that answered (the
 	// one "Fastest" would use), and an error only when none did (D50).
+	// A priority group reports the first path in order that answered (the one it would use, D51).
+	priority := false
+	for _, h := range hops {
+		if len(h.Group) > 0 {
+			priority = h.Strategy == xrayconf.StrategyPriority
+		}
+	}
 	type res struct {
 		ip, country string
 		ms          int64
 		err         error
 	}
-	ch := make(chan res, len(paths))
-	for _, p := range paths {
+	results := make([]res, len(paths))
+	var wg sync.WaitGroup
+	for n, p := range paths {
+		wg.Add(1)
 		go func() {
+			defer wg.Done()
 			ip, ms, country, err := testPath(ctx, p, url, dir)
-			ch <- res{ip, country, ms, err}
+			results[n] = res{ip, country, ms, err}
 		}()
 	}
+	wg.Wait()
 	var best *res
 	var firstErr error
-	for range paths {
-		r := <-ch
+	for n := range results {
+		r := &results[n]
 		switch {
 		case r.err != nil:
 			if firstErr == nil {
 				firstErr = r.err
 			}
-		case best == nil || r.ms < best.ms:
-			best = &r
+		case best == nil || (!priority && r.ms < best.ms):
+			best = r
 		}
 	}
 	if best == nil {
