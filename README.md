@@ -96,7 +96,7 @@ Windows, macOS and Termux.
 | `desktop/` | Desktop app: Wails v3 (Go + Svelte in the OS webview), TUN service; see [`desktop/README.md`](desktop/README.md) |
 | `tool/` | Build, packaging, UI strings (`strings.py`, English and Russian), changelogs |
 | `docs/01…08` | Research: key format, gateway protocol, Xray config shape, risks |
-| `docs/09…12` | Chains and sharing; desktop app; Android VPN mode; server groups |
+| `docs/09…13` | Chains and sharing; desktop app; Android VPN mode; server groups; AmneziaWG plan |
 | `docs/PLAN.md`, `docs/DECISIONS.md` | Plan and decision log |
 | `docs/RELEASING.md` | CI and releases (the two apps are released separately) |
 | `reference/` | Throw-away reference implementations of the protocol (executable spec) |
