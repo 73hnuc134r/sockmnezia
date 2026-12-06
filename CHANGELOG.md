@@ -3,6 +3,13 @@
 Each `## <version>` section becomes the GitHub release notes for that tag (tool/changelog.sh) and is
 shown in the app's update card. Write for people using the app, not for developers.
 
+## 1.1.18
+
+- Group checks work while the proxy is stopped (they always failed then); a group check tries every server and
+  shows the fastest that answers.
+- While a group runs, its hop on Home shows the server in use and how many answer; the notification names it too.
+- Notification title: spaces around the arrows.
+
 ## 1.1.17
 
 - Servers list: tighter rows, and each host folds into one line (tap it to show its servers); the host of the

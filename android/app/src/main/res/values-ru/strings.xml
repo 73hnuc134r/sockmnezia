@@ -39,6 +39,9 @@
     <string name="group_fastest_hint">Сервер с наименьшей задержкой в последней проверке. Трафик может переходить, когда задержки меняются.</string>
     <string name="group_any_hint">Любой сервер, ответивший на последнюю проверку. Трафик остаётся на нём, пока сервер работает.</string>
     <string name="group_members">Серверы (%1$d, не больше %2$d)</string>
+    <string name="group_in_use">Сейчас: %1$s</string>
+    <string name="group_live">отвечают %1$d из %2$d</string>
+    <string name="group_none_live">Пока ни один сервер не отвечает</string>
     <string name="group_need_servers">Сначала добавьте хотя бы два сервера.</string>
     <string name="group_fail_closed">Серверы проверяются каждые несколько минут через адрес проверки IP, трафик идёт через рабочий. Сразу после запуска и когда ни один не отвечает, трафик останавливается: в обход группы ничего не идёт.</string>
     <string name="group_use">Использовать группу</string>

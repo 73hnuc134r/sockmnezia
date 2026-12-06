@@ -26,6 +26,12 @@ type HopInfo struct {
 	// A group's strategy and members (Kind HopGroup, D46).
 	Strategy string    `json:"strategy,omitempty"`
 	Members  []HopInfo `json:"members,omitempty"`
+	// While it runs (Status only, D50): how many members answer the probes and, for "Fastest", the member new
+	// connections go through with its probe delay.
+	Running bool   `json:"running,omitempty"`
+	Live    int    `json:"live,omitempty"`
+	InUse   string `json:"in_use,omitempty"`
+	InUseMs int64  `json:"in_use_ms,omitempty"`
 }
 
 // chainNameLocked is the name to show: the hop names, current, for an auto-named chain.

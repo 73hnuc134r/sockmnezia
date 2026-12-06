@@ -806,9 +806,13 @@ func BuildDialer(hops []Hop) ([]byte, error) {
 	}
 	rt := map[string]any{"domainStrategy": routing.AsIs}
 	if len(heads) > 1 {
-		// A one-off request has no time to wait for probes: any path (a dead one just fails the request).
+		// A one-off request has no time to wait for probes: any path (a dead one just fails the request). No
+		// fallback tag: Xray's random strategy then needs no observatory (with one it requires the feature,
+		// and an instance without probes refuses to start), and it always picks one of the paths, never
+		// anything else. Tests try each path separately (Paths).
 		var b map[string]any
 		rules, b = balance(rules, StrategyAnyLive, ns)
+		delete(b, "fallbackTag")
 		rt["balancers"] = []any{b}
 	}
 	rt["rules"] = rules
@@ -821,6 +825,31 @@ func BuildDialer(hops []Hop) ([]byte, error) {
 		"outbounds": l,
 		"routing":   rt,
 	})
+}
+
+// Paths expands the groups in hops into every single-server path, in order (the first member of each group
+// first). Hops without groups give themselves. At most MaxOutbounds paths (ErrTooWide).
+func Paths(hops []Hop) ([][]Hop, error) {
+	paths := [][]Hop{nil}
+	for _, h := range hops {
+		if len(h.Group) == 0 {
+			for i := range paths {
+				paths[i] = append(paths[i], h)
+			}
+			continue
+		}
+		var next [][]Hop
+		for _, p := range paths {
+			for _, m := range h.Group {
+				next = append(next, append(append([]Hop(nil), p...), OwnHop(m)))
+			}
+		}
+		if len(next) > MaxOutbounds {
+			return nil, &Error{Field: "chain", Err: ErrTooWide}
+		}
+		paths = next
+	}
+	return paths, nil
 }
 
 // checkProbeURL accepts an https:// URL to a public host (the exit-IP check URL, D46): never a LAN or loopback

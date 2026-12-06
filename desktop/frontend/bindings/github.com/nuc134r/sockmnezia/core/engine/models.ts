@@ -174,6 +174,15 @@ export interface HopInfo {
      */
     "strategy"?: string;
     "members"?: HopInfo[] | null;
+
+    /**
+     * While it runs (Status only, D50): how many members answer the probes and, for "Fastest", the member new
+     * connections go through with its probe delay.
+     */
+    "running"?: boolean;
+    "live"?: number;
+    "in_use"?: string;
+    "in_use_ms"?: number;
 }
 
 /**

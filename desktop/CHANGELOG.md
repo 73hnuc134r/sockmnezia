@@ -4,6 +4,12 @@ Each `## <version>` section becomes the GitHub release notes for the `desktop-v<
 (`tool/changelog.sh <version> desktop`). The Android app has its own changelog (`CHANGELOG.md`). Write for people
 using the app.
 
+## 0.1.15
+
+- Group checks work while the proxy is stopped (they always failed then); a group check tries every server and
+  shows the fastest that answers.
+- While a group runs (SOCKS5 and System proxy modes), its hop on Connect shows the server in use and how many answer.
+
 ## 0.1.14
 
 - Servers & chains: one compact list with one-line rows (name, protocol pills, port and ping in columns) and

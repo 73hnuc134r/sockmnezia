@@ -3,6 +3,7 @@ package xrayconf
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -757,5 +758,33 @@ func TestAuditGroups(t *testing.T) {
 		if Audit(cfg) == nil {
 			t.Errorf("audit passed: %s", name)
 		}
+	}
+}
+
+func TestPaths(t *testing.T) {
+	a, b, c := own(t, "socks5://u:p@192.0.2.1:1080"), own(t, "socks5://u:p@192.0.2.2:1080"), own(t, "socks5://u:p@192.0.2.3:1080")
+	paths, err := Paths([]Hop{OwnHop(a), GroupHop([]links.Outbound{b, c}, ""), OwnHop(a)})
+	if err != nil || len(paths) != 2 {
+		t.Fatalf("paths: %v %v", paths, err)
+	}
+	for i, want := range []links.Outbound{b, c} {
+		p := paths[i]
+		if len(p) != 3 || p[1].Group != nil || fmt.Sprint(p[1].Own) != fmt.Sprint(want) || fmt.Sprint(p[0].Own) != fmt.Sprint(a) {
+			t.Fatalf("path %d: %v", i, p)
+		}
+	}
+	if p, _ := Paths([]Hop{OwnHop(a)}); len(p) != 1 || len(p[0]) != 1 {
+		t.Fatalf("no group: %v", p)
+	}
+	// The temporary config through a group picks any path and needs no probes (no fallback tag).
+	cfg, err := BuildDialer([]Hop{GroupHop([]links.Outbound{b, c}, "")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m map[string]any
+	json.Unmarshal(cfg, &m)
+	bal := m["routing"].(map[string]any)["balancers"].([]any)[0].(map[string]any)
+	if bal["fallbackTag"] != nil || m["burstObservatory"] != nil {
+		t.Fatalf("dialer balancer: %v", bal)
 	}
 }

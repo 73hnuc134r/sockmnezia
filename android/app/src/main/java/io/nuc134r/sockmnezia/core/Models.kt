@@ -321,6 +321,11 @@ data class HopInfo(
     val group: String? = null,
     val strategy: String = "",
     val members: List<HopInfo> = emptyList(),
+    /** While the group runs (Status only, D50): members answering the probes, and for "Fastest" the one in use. */
+    val running: Boolean = false,
+    val live: Int = 0,
+    @SerialName("in_use") val inUse: String? = null,
+    @SerialName("in_use_ms") val inUseMs: Long = 0,
 ) {
     val isAmnezia: Boolean get() = kind == HopKind.AMNEZIA
     val isGroup: Boolean get() = kind == HopKind.GROUP

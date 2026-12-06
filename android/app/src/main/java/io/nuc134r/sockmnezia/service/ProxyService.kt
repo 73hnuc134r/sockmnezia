@@ -170,11 +170,15 @@ class ProxyService : VpnService() {
         }
     }
 
-    /** Notification title: the active chain's hops ("Germany→my-vps", Amnezia shows its location), with
-     * "VPN ·" in front in VPN mode. */
+    /** Notification title: the active chain's hops ("Germany → my-vps", Amnezia shows its location, a running group
+     * the server in use: "EU (Frankfurt)"), with "VPN ·" in front in VPN mode. */
     private fun notifSubject(s: io.nuc134r.sockmnezia.core.Status): String {
-        val route = s.hops.joinToString("→") { h ->
-            if (h.isAmnezia) s.countryName.ifBlank { s.country.uppercase() }.ifBlank { "Amnezia" } else h.name
+        val route = s.hops.joinToString(" → ") { h ->
+            when {
+                h.isAmnezia -> s.countryName.ifBlank { s.country.uppercase() }.ifBlank { "Amnezia" }
+                h.isGroup && h.inUse != null -> "${h.name} (${h.inUse})"
+                else -> h.name
+            }
         }.ifBlank { s.chainName ?: getString(R.string.app_name) }
         return if (s.vpn) getString(R.string.notif_vpn, route) else route
     }

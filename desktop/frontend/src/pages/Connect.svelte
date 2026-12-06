@@ -72,7 +72,13 @@
                 <span class="ellipsis" class:warnc={h.missing}>{h.missing ? t("hop_missing") : h.name}</span>
                 {#if h.kind === "group"}
                   <span class="tags"><Tag text={t("d_group_size", h.members?.length ?? 0)} tone="blue" /><Tag text={t(h.strategy === "any" ? "group_any" : "group_fastest")} /></span>
-                  <span class="dim small ellipsis">{(h.members ?? []).map((m) => m.name).join(" · ")}</span>
+                  {#if h.running}
+                    <!-- The running group: the server new connections use ("Fastest") and how many answer (D50). -->
+                    {#if !h.live}<span class="small warnc">{t("group_none_live")}</span>
+                    {:else}<span class="small inuse ellipsis">{#if h.in_use}<Icon name="check" size={14} /><b>{t("group_in_use", h.in_use)}</b>{#if h.in_use_ms}<span class="dim">· {t("conn_ping", h.in_use_ms)}</span>{/if}<span class="dim">·</span>{/if}<span class="dim">{t("group_live", h.live, h.members?.length ?? 0)}</span></span>{/if}
+                  {:else}
+                    <span class="dim small ellipsis">{(h.members ?? []).map((m) => m.name).join(" · ")}</span>
+                  {/if}
                 {:else if h.kind === "amnezia"}
                   <span class="tags"><Tag text="Amnezia" tone="blue" /></span>
                 {:else if !h.missing}
@@ -158,6 +164,8 @@
   .right { display: grid; gap: 16px; }
   @media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } }
   .hops { display: grid; }
+  .inuse { display: flex; gap: 5px; align-items: center; color: var(--primary); }
+  .inuse b { font-weight: 600; }
   .hop { display: flex; gap: 14px; align-items: center; padding: 6px 0; min-width: 0; }
   .rail { width: 2px; height: 10px; background: var(--outline-v); margin-left: 19px; }
   .num { width: 40px; height: 40px; flex: none; border-radius: 20px; background: var(--secondary-c); color: var(--on-secondary-c); display: grid; place-items: center; font-weight: 600; }

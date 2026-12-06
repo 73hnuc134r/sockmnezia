@@ -697,6 +697,9 @@ func (e *Engine) Status() Status {
 		}
 	}
 	s.ChainError = e.validateLocked(c)
+	if c != nil {
+		e.groupHopsLocked(c, s.Hops)
+	}
 	if hops, err := e.hopsLocked(c, e.amneziaConfigLocked()); err == nil {
 		s.Chain, _ = xrayconf.Hops(hops)
 		if len(s.Chain) > 0 {
@@ -707,6 +710,72 @@ func (e *Engine) Status() Status {
 		}
 	}
 	return s
+}
+
+// groupHopsLocked fills the running state of c's group hops (D50): from the running instance's probe results
+// (exit-01, exit-02, … in xrayconf.Paths order), how many members are live and, for "Fastest", the member the
+// fastest live path uses with its delay. Nothing when nothing runs or the instance is in another process.
+func (e *Engine) groupHopsLocked(c *Chain, hops []HopInfo) {
+	pi, ok := e.inst.(interface{ Paths() []runner.PathStatus })
+	if !ok || len(hops) != len(c.Hops) {
+		return
+	}
+	// Each path: the member index taken at every group hop.
+	paths := [][]int{nil}
+	for _, h := range c.Hops {
+		n := 1
+		if h.Kind == HopGroup {
+			g := e.groupLocked(h.Group)
+			if g == nil {
+				return
+			}
+			n = len(g.Members)
+		}
+		var next [][]int
+		for _, p := range paths {
+			for k := 0; k < n; k++ {
+				next = append(next, append(append([]int(nil), p...), k))
+			}
+		}
+		paths = next
+	}
+	if len(paths) < 2 {
+		return
+	}
+	byTag := map[string]runner.PathStatus{}
+	for _, p := range pi.Paths() {
+		byTag[p.Tag] = p
+	}
+	live := make([]map[int]bool, len(c.Hops))
+	for i := range live {
+		live[i] = map[int]bool{}
+	}
+	best, bestMs := -1, int64(0)
+	for n, p := range paths {
+		st := byTag[fmt.Sprintf("%s%02d", xrayconf.TagExitPrefix, n+1)]
+		if !st.Alive {
+			continue
+		}
+		for i, k := range p {
+			live[i][k] = true
+		}
+		if best < 0 || st.Ms < bestMs {
+			best, bestMs = n, st.Ms
+		}
+	}
+	for i := range hops {
+		h := &hops[i]
+		if h.Kind != HopGroup {
+			continue
+		}
+		h.Running = true
+		h.Live = len(live[i])
+		if best >= 0 && h.Strategy != GroupAnyLive {
+			if k := paths[best][i]; k < len(h.Members) {
+				h.InUse, h.InUseMs = h.Members[k].Name, bestMs
+			}
+		}
+	}
 }
 
 // Countries from the last answer.
@@ -808,6 +877,48 @@ func (e *Engine) testHops(ctx context.Context, c *Chain) (ip string, ms int64, c
 	if err != nil {
 		return "", 0, "", Classify(err)
 	}
+	paths, err := xrayconf.Paths(hops)
+	if err != nil {
+		return "", 0, "", Classify(err)
+	}
+	if len(paths) == 1 {
+		return testPath(ctx, paths[0], url, dir)
+	}
+	// A group: every path at once, like the group's own probes; the result is the fastest that answered (the
+	// one "Fastest" would use), and an error only when none did (D50).
+	type res struct {
+		ip, country string
+		ms          int64
+		err         error
+	}
+	ch := make(chan res, len(paths))
+	for _, p := range paths {
+		go func() {
+			ip, ms, country, err := testPath(ctx, p, url, dir)
+			ch <- res{ip, country, ms, err}
+		}()
+	}
+	var best *res
+	var firstErr error
+	for range paths {
+		r := <-ch
+		switch {
+		case r.err != nil:
+			if firstErr == nil {
+				firstErr = r.err
+			}
+		case best == nil || r.ms < best.ms:
+			best = &r
+		}
+	}
+	if best == nil {
+		return "", 0, "", firstErr
+	}
+	return best.ip, best.ms, best.country, nil
+}
+
+// testPath measures one request through hops (no groups expected; a group would pick a random member).
+func testPath(ctx context.Context, hops []xrayconf.Hop, url, dir string) (ip string, ms int64, country string, err error) {
 	cfg, err := xrayconf.BuildDialer(hops)
 	if err != nil {
 		return "", 0, "", Classify(err)

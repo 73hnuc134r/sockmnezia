@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -83,14 +85,40 @@ fun ChainStepper(hops: List<HopInfo>, modifier: Modifier = Modifier, state: (Int
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         HopTags(h, Modifier.weight(1f))
                         CountryPing(
-                            st.country ?: h.country.takeIf { it.isNotBlank() }, st.ms, failed = st.failed && !st.testing,
+                            st.country ?: h.country.takeIf { it.isNotBlank() }, st.ms ?: h.inUseMs.takeIf { it > 0 },
+                            failed = st.failed && !st.testing,
                             text = if (st.testing) stringResource(R.string.conn_testing) else null,
                             modifier = Modifier.padding(start = 6.dp).pingGestures(st.ip, enabled = !st.testing, onTest = st.onTest),
                         )
                     }
+                    // A running group: the server new connections use ("Fastest") and how many answer (D50).
+                    if (h.isGroup && h.running) GroupRunning(h)
                 }
             }
         }
+    }
+}
+
+/** "In use: Frankfurt · 2 of 3 answer" under a running group hop; a warning while none answers. */
+@Composable
+private fun GroupRunning(h: HopInfo) {
+    val cs = MaterialTheme.colorScheme
+    if (h.live == 0) {
+        Text(stringResource(R.string.group_none_live), style = MaterialTheme.typography.bodySmall, color = cs.error)
+        return
+    }
+    val live = stringResource(R.string.group_live, h.live, h.members.size)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        h.inUse?.let {
+            Icon(androidx.compose.material.icons.Icons.Default.Check, null, Modifier.size(16.dp), tint = cs.primary)
+            Text(
+                stringResource(R.string.group_in_use, it), style = MaterialTheme.typography.bodyMedium, color = cs.primary,
+                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 4.dp).weight(1f, fill = false),
+            )
+            Text(" · ", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+        }
+        Text(live, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1)
     }
 }
 

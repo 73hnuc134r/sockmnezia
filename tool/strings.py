@@ -33,6 +33,7 @@ S = {  # key: (english, russian)
  "group_fastest_hint": ("The server with the lowest delay in the last check. Traffic may move when delays change.", "Сервер с наименьшей задержкой в последней проверке. Трафик может переходить, когда задержки меняются."),
  "group_any_hint": ("Any server that answered the last check. Traffic stays put until that server fails.", "Любой сервер, ответивший на последнюю проверку. Трафик остаётся на нём, пока сервер работает."),
  "group_members": ("Servers (%1$d of up to %2$d)", "Серверы (%1$d, не больше %2$d)"),
+ "group_in_use": ("In use: %1$s", "Сейчас: %1$s"), "group_live": ("%1$d of %2$d answer", "отвечают %1$d из %2$d"), "group_none_live": ("No server answers yet", "Пока ни один сервер не отвечает"),
  "group_need_servers": ("Add at least two servers first.", "Сначала добавьте хотя бы два сервера."),
  "group_fail_closed": ("The servers are checked every few minutes through the exit-IP check address, and traffic goes through a live one. Right after start, and when none answers, traffic stops: nothing goes around the group.", "Серверы проверяются каждые несколько минут через адрес проверки IP, трафик идёт через рабочий. Сразу после запуска и когда ни один не отвечает, трафик останавливается: в обход группы ничего не идёт."),
  "group_use": ("Use this group", "Использовать группу"), "group_saved": ("Group saved", "Группа сохранена"),

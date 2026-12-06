@@ -564,3 +564,30 @@ func TestPortInUse(t *testing.T) {
 }
 
 var _ = context.Background
+
+func TestGroupDialer(t *testing.T) {
+	// A temporary instance through a group (group test, fetch through earlier hops) must start: with a
+	// fallback tag Xray's random strategy requires an observatory, and without one the instance refused to
+	// start ("not all dependencies are resolved"), so every group test failed while the proxy was stopped.
+	target := httpTarget(t, "via-group")
+	a, _ := upstream(t, "ws", map[string]string{"target.test": fmt.Sprintf("127.0.0.1:%d", target)})
+	b, _ := upstream(t, "ws", map[string]string{"target.test": fmt.Sprintf("127.0.0.1:%d", target)})
+	cfg, err := xrayconf.BuildDialer([]xrayconf.Hop{xrayconf.GroupHop([]links.Outbound{ownLink(a), ownLink(b)}, "")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tmp, err := runner.Start(cfg)
+	if err != nil {
+		t.Fatalf("group dialer: %v", err)
+	}
+	defer tmp.Close()
+	resp, err := tmp.HTTPClient(5 * time.Second).Get("http://target.test/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if string(body) != "via-group" {
+		t.Fatalf("group dialer: %q", body)
+	}
+}

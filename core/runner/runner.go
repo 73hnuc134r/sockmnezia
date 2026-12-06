@@ -87,6 +87,34 @@ func (i *Instance) GroupLive() bool {
 	return false
 }
 
+// PathStatus is the last probe result of one group path (its exit outbound tag, e.g. "exit-01").
+type PathStatus struct {
+	Tag   string
+	Alive bool
+	Ms    int64 // average delay of the recent successful probes
+}
+
+// Paths returns the group probe results, nil when the config has no group or nothing was probed yet.
+func (i *Instance) Paths() []PathStatus {
+	o, ok := i.inst.GetFeature(extension.ObservatoryType()).(extension.Observatory)
+	if !ok || o == nil {
+		return nil
+	}
+	r, err := o.GetObservation(context.Background())
+	if err != nil {
+		return nil
+	}
+	res, ok := r.(*observatory.ObservationResult)
+	if !ok {
+		return nil
+	}
+	var out []PathStatus
+	for _, st := range res.GetStatus() {
+		out = append(out, PathStatus{Tag: st.GetOutboundTag(), Alive: st.GetAlive(), Ms: st.GetDelay()})
+	}
+	return out
+}
+
 // Close stops the instance and frees its ports.
 func (i *Instance) Close() error {
 	if i.closed.Swap(true) {

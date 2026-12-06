@@ -560,3 +560,15 @@ TUN service runs its own Xray and is not waited for. The fallback stays block.
 
 In the server lists the ⋮ menu also has Check; the group editor shows each server's last test (country and ping)
 and tests it on a tap.
+
+Group tests failed whenever the proxy was stopped: the temporary config for a group used Xray's random strategy
+with a fallback tag, which makes the strategy require an observatory; the temporary config has none, so Xray
+refused to start it ("not all dependencies are resolved"). The temporary config now has no fallback tag (random
+then needs no observatory and always picks one of the paths, never direct), and a test of a chain or group with a
+group tries every path at once (`xrayconf.Paths`) and reports the fastest that answered, an error only when none
+did, which is what the running group would do. This also fixes fetching the Amnezia config through earlier hops
+that include a group.
+
+While a group runs, Status fills its hop with the members answering the probes and, for "Fastest", the member the
+fastest live path uses (`exit-NN` follows the `Paths` order). Home / Connect show it on the group's hop in the
+stepper, and the Android notification title names it. Not in desktop TUN mode (Xray runs in the service).

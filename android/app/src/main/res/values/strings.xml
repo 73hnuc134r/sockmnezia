@@ -40,6 +40,9 @@
     <string name="group_fastest_hint">The server with the lowest delay in the last check. Traffic may move when delays change.</string>
     <string name="group_any_hint">Any server that answered the last check. Traffic stays put until that server fails.</string>
     <string name="group_members">Servers (%1$d of up to %2$d)</string>
+    <string name="group_in_use">In use: %1$s</string>
+    <string name="group_live">%1$d of %2$d answer</string>
+    <string name="group_none_live">No server answers yet</string>
     <string name="group_need_servers">Add at least two servers first.</string>
     <string name="group_fail_closed">The servers are checked every few minutes through the exit-IP check address, and traffic goes through a live one. Right after start, and when none answers, traffic stops: nothing goes around the group.</string>
     <string name="group_use">Use this group</string>
