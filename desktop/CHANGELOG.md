@@ -6,7 +6,7 @@ using the app.
 
 ## 0.1.17
 
-- Linux: the app starts on older distributions again (RHEL 9 and its clones, Fedora 35+, Debian 12). 0.1.16
+- Linux: the app now starts on older distributions too (RHEL 9 and its clones, Fedora 35+, Debian 12). 0.1.16
   stopped with "GLIBC_2.38 not found".
 - Updated a library used inside Xray (security fixes; the app does not use the affected feature).
 
