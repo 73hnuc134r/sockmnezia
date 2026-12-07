@@ -43,7 +43,9 @@ jobs:
     uses: ./.github/workflows/secrets.yml
 
   build:
-    runs-on: ubuntu-latest
+    # Pinned: the Linux binary links against the runner's glibc and must run on glibc 2.34 (D52;
+    # tool/desktop-build.sh checks it).
+    runs-on: ubuntu-24.04
     outputs:
       name: ${{ steps.version.outputs.name }}
       tag: ${{ steps.version.outputs.tag }}

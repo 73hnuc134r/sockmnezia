@@ -4,6 +4,12 @@ Each `## <version>` section becomes the GitHub release notes for the `desktop-v<
 (`tool/changelog.sh <version> desktop`). The Android app has its own changelog (`CHANGELOG.md`). Write for people
 using the app.
 
+## 0.1.17
+
+- Linux: the app starts on older distributions again (RHEL 9 and its clones, Fedora 35+, Debian 12). 0.1.16
+  stopped with "GLIBC_2.38 not found".
+- Updated a library used inside Xray (security fixes; the app does not use the affected feature).
+
 ## 0.1.16
 
 - New group mode "First live one": traffic goes through the first server in your order that answers, and moves

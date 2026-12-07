@@ -607,3 +607,14 @@ while any recent sample succeeded. The priority loop itself reacts within a seco
 accepted on purpose: avoiding DPI attention matters more than fast failover, and more frequent checks mean more
 TLS handshakes to the same servers (D45). Do not shorten the round or the validity window, or add a per-group
 interval, to make groups switch faster.
+
+## D52 · Linux desktop binary: glibc 2.34 at most (2026-12-07)
+
+The Linux binary links against the build machine's glibc, and a symbol's version is the oldest glibc that can run
+it. 0.1.16 failed on a user's dnf system with "GLIBC_2.38 not found": the runner's compiler defaults to C23, and
+glibc's headers then turn `atoi`/`strtol` in Wails' C code (`linux_cgo.c`) into `__isoc23_strtol` (glibc 2.38+).
+Fix: `tool/desktop-build.sh` compiles cgo as C17 (`-std=gnu17`) for Linux and fails the build when the binary needs
+a glibc newer than 2.34 (RHEL 9 and its clones, Fedora 35+, Debian 12; the oldest systems with WebKitGTK 6 that
+we aim at). The release runner is pinned (`ubuntu-24.04`, glibc 2.39) so a runner update can't change the toolchain
+under us; the check, not the pin, is what guards the promise. Rejected: building in an old-distro container (more
+CI setup for the same result while only one symbol is affected).
