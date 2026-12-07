@@ -8,6 +8,7 @@ shown in the app's update card. Write for people using the app, not for develope
 - Servers is now its own tab. Tapping a server, chain or group no longer switches to it: use "Make current" in its
   ⋮ menu (which also has Check, Share, Edit and Delete), so a stray tap while scrolling never changes what you use.
 - The Switch button next to Start is gone, and so are the "Use this chain" / "Use this group" buttons in the editors.
+- Rows in the server list no longer react to swipes (swipe to check or delete): use Check and Delete in the ⋮ menu.
 
 ## 1.1.21
 

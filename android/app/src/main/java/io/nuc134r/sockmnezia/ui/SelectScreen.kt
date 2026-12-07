@@ -52,11 +52,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -117,8 +114,9 @@ private const val TestUiTimeoutMs = 25_000L
 /**
  * The Servers tab: saved chains, groups and, grouped by host, single servers, plus creating a chain, adding a
  * server or importing links. Tapping a row does nothing: what the proxy uses changes only through "Make current"
- * in the row's ⋮ menu, so a stray tap while scrolling never switches servers. The ping pill shows the last Test (kept by the core) and runs one when tapped; swiping a row right tests it,
- * left deletes it (after a confirmation). Tests run in a temporary instance and never touch the running proxy.
+ * in the row's ⋮ menu, so a stray tap while scrolling never switches servers. Rows have no swipe actions either:
+ * Check and Delete are in the menu. The ping pill shows the last Test (kept by the core) and runs one when tapped.
+ * Tests run in a temporary instance and never touch the running proxy.
  */
 /**
  * The same screen as a hop picker for the chain editor ([pickHop] = Amnezia's state there: "ready", "used" or
@@ -235,7 +233,7 @@ fun SelectScreen(nav: NavController, pickHop: String? = null) {
                 }) {
                     shownChains.forEachIndexed { i, c ->
                         androidx.compose.runtime.key(c.id) {
-                            SwipeRow(groupShape(i, shownChains.size), onTest = { testChain(c) }, onDelete = { deleteChain = c }) {
+                            Box(Modifier.clip(groupShape(i, shownChains.size))) {
                                 ListRow(
                                     i, shownChains.size, selected = c.active, title = c.name,
                                     onClick = null,
@@ -265,7 +263,7 @@ fun SelectScreen(nav: NavController, pickHop: String? = null) {
                     groups.forEachIndexed { i, g ->
                         androidx.compose.runtime.key(g.id) {
                             val selected = !picking && g.active
-                            SwipeRow(groupShape(i, groups.size), onTest = { testGroup(g) }, onDelete = { deleteGroup = g }) {
+                            Box(Modifier.clip(groupShape(i, groups.size))) {
                                 ListRow(
                                     i, groups.size, selected = selected, title = g.name,
                                     onClick = if (picking) ({ pick("group:${g.id}") }) else null,
@@ -307,7 +305,7 @@ fun SelectScreen(nav: NavController, pickHop: String? = null) {
                 rows.forEachIndexed { i, sv ->
                     androidx.compose.runtime.key(sv.id) {
                         val selected = !picking && sv.active
-                        SwipeRow(groupShape(i, rows.size), onTest = { testServer(sv) }, onDelete = { deleteServer = sv }) {
+                        Box(Modifier.clip(groupShape(i, rows.size))) {
                             ListRow(
                                 i, rows.size, selected = selected, title = sv.name,
                                 onClick = if (picking) ({ pick("server:${sv.id}") }) else null,
@@ -489,39 +487,6 @@ private fun RowMenu(menu: List<MenuAction>) {
     }
 }
 
-/** Swipe right = test, swipe left = delete (asks first); the row always springs back. */
-@Composable
-private fun SwipeRow(shape: androidx.compose.ui.graphics.Shape, onTest: () -> Unit, onDelete: () -> Unit, content: @Composable () -> Unit) {
-    val state = rememberSwipeToDismissBoxState(confirmValueChange = { v ->
-        when (v) {
-            SwipeToDismissBoxValue.StartToEnd -> onTest()
-            SwipeToDismissBoxValue.EndToStart -> onDelete()
-            SwipeToDismissBoxValue.Settled -> {}
-        }
-        false
-    })
-    SwipeToDismissBox(
-        state = state,
-        modifier = Modifier.clip(shape),
-        backgroundContent = {
-            val toEnd = state.dismissDirection == SwipeToDismissBoxValue.StartToEnd
-            val (bg, fg) = if (toEnd) {
-                MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
-            } else {
-                MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
-            }
-            Box(
-                Modifier.fillMaxSize().background(bg).padding(horizontal = 20.dp),
-                contentAlignment = if (toEnd) Alignment.CenterStart else Alignment.CenterEnd,
-            ) {
-                Text(stringResource(if (toEnd) R.string.test else R.string.delete), color = fg, style = MaterialTheme.typography.labelLarge)
-            }
-        },
-    ) {
-        content()
-    }
-}
-
 /** The last Test as a country+ping pill (the exit's country, also when it is the host's); tapping it runs a
  * test right away, failed or not. */
 @Composable
@@ -532,7 +497,7 @@ fun PingPill(last: TestResult?, testing: Boolean, onPrimary: Boolean = false, on
     ) {
         when {
             testing -> CountryPing(null, null, text = stringResource(R.string.conn_testing), onPrimary = onPrimary)
-            last == null -> {} // untested: nothing (swipe right or Test all to test)
+            last == null -> {} // untested: nothing (Check in the ⋮ menu or Test all)
             !last.ok -> CountryPing(country, null, failed = true, text = stringResource(R.string.ping_failed))
             else -> CountryPing(country, last.ms, onPrimary = onPrimary)
         }

@@ -648,6 +648,8 @@ another server and can expose a new address to DPI, so it should never happen by
 scrolling or opening the editor. Exceptions: the tray's "Choose what to use" menu (also a deliberate menu choice),
 and the first chain ever built becomes current when nothing else is, so a new user can press Start. On Android the
 server list is now a tab (Home, Servers, Stats, Routing, Settings) instead of a screen behind the Switch button.
+Android rows also lost their swipe actions (right = check, left = delete): hidden gestures that fire while
+scrolling sideways; Check and Delete are in the ⋮ menu.
 
 Desktop: closing the window hides it to the tray by default everywhere (it was Windows only, because not every
 Linux desktop shows tray icons). Prefs gained a `version`; version 1 turns it on once for existing Linux and macOS
