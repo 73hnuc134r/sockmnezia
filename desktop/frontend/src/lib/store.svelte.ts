@@ -172,6 +172,10 @@ class Store {
     }
   }
 
+  dismissToast(id: number) {
+    this.toasts = this.toasts.filter((x) => x.id !== id);
+  }
+
   toast(text: string, error = false) {
     const id = ++this.#toastId;
     this.toasts = [...this.toasts, { id, text, error }];

@@ -4,6 +4,21 @@ Each `## <version>` section becomes the GitHub release notes for the `desktop-v<
 (`tool/changelog.sh <version> desktop`). The Android app has its own changelog (`CHANGELOG.md`). Write for people
 using the app.
 
+## 0.1.18
+
+- Connect shows only the chain and its traffic; "How apps use it" is gone (the mode menu describes each mode, and
+  its warnings show under the chain), and the proxy link with its copy buttons moved to Settings → Local proxy.
+- Servers: the list takes the whole width, with the filter right above it; the editor slides over the list's right
+  side (✕ or Esc closes it). Hosts start open.
+- Messages appear in the top right corner and have a ✕ to close them.
+- Settings is the last item in the side menu instead of sitting at the bottom.
+- Linux: the window shows the app's icon (not a generic one), and the tray tooltip says "sockmnezia", not "Wails".
+- Countries of servers with a domain name show up reliably: a name that couldn't be looked up (no network yet, or
+  TUN mode blocking everything while stopped) is tried again when the proxy starts, and the list refreshes when an
+  answer arrives late.
+- A failed ping says why when you point at it; the tray tooltip names a group's server in use.
+- The "Subscription" tab in Settings is called "Amnezia".
+
 ## 0.1.17
 
 - Linux: the app now starts on older distributions too (RHEL 9 and its clones, Fedora 35+, Debian 12). 0.1.16

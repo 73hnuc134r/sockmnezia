@@ -23,7 +23,7 @@
   }: {
     /** Servers in display order (already filtered and sorted). */
     servers: engine.ServerView[];
-    /** Show every host open (e.g. while a filter is typed). */
+    /** Show every host open, also folded ones (e.g. while a filter is typed). */
     open?: boolean;
     /** The server in use (a check on its row and its host). */
     activeId?: string;
@@ -39,8 +39,8 @@
     onopen?: (id: string) => void;
   } = $props();
 
-  /** Hosts shown open; all start collapsed. */
-  let expanded = $state<Record<string, boolean>>({});
+  /** Hosts the user folded; all start open. */
+  let folded = $state<Record<string, boolean>>({});
   const multi = $derived(picked !== undefined);
   const full = $derived(multi && max > 0 && picked!.length >= max);
 
@@ -57,10 +57,10 @@
 </script>
 
 {#each groups as [host, rows] (host)}
-  {@const isOpen = !!expanded[host] || open}
+  {@const isOpen = !folded[host] || open}
   {@const count = multi ? rows.filter((r) => picked!.includes(r.id)).length : 0}
   {@const hasOn = multi ? count > 0 : rows.some((r) => r.id === activeId)}
-  <button class="hh" class:on={hasOn} aria-expanded={isOpen} title={t(isOpen ? "collapse" : "expand")} onclick={() => (expanded[host] = !isOpen)}>
+  <button class="hh" class:on={hasOn} aria-expanded={isOpen} title={t(isOpen ? "collapse" : "expand")} onclick={() => (folded[host] = isOpen)}>
     <span class="chev" class:open={isOpen}><Icon name="chevron" size={16} /></span>
     {#if hasOn}<Icon name="check" size={15} />{:else}<Icon name="servers" size={15} />{/if}
     <span class="mono ellipsis host">{host}</span>

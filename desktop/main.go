@@ -88,6 +88,9 @@ func main() {
 		Name:        "sockmnezia",
 		Description: "Local SOCKS5/HTTP proxy with chains of your own servers and Amnezia",
 		Icon:        appIcon,
+		// The GTK application id is the window's Wayland app_id and X11 class: it must match the .desktop file's
+		// name (build/linux/io.nuc134r.sockmnezia.desktop), or the desktop shows a generic icon for the window.
+		Linux: application.LinuxOptions{ApplicationID: "io.nuc134r.sockmnezia"},
 		Services: []application.Service{
 			application.NewService(d.core),
 			application.NewService(&Desktop{d: d}),
@@ -130,6 +133,7 @@ func main() {
 	})
 	d.win.RegisterHook(events.Common.WindowClosing, d.onClose)
 	d.tray = newTray(d)
+	e.SetOnHostCountries(d.changed) // countries found after a list was shown: reload the lists
 
 	if d.prefs.Get().ConnectOnLaunch || d.tunActive() || resumeAfterUpdate(dir) {
 		go d.start() // in TUN mode with the service running: attach to it (no restart)

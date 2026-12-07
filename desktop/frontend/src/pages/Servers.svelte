@@ -115,7 +115,6 @@
       <button class:on={sort === "name"} onclick={() => (sort = "name")}>{t("sort_name")}</button>
       <button class:on={sort === "ping"} onclick={() => (sort = "ping")}>{t("sort_ping")}</button>
     </div>
-    <input class="filter" placeholder={t("d_filter")} bind:value={filter} />
     <button class="btn icon flat" title={t("test_all")} class:spin={store.testingAll} disabled={store.testingAll || (!store.servers.length && !store.chains.length)} onclick={testAll}><Icon name="refresh" size={20} /></button>
     <button class="btn icon flat" title={t("share_all")} disabled={!store.servers.length && !store.chains.length} onclick={() => (sharingAll = true)}><Icon name="share" size={20} /></button>
     <div class="menuwrap">
@@ -136,6 +135,11 @@
 
   <div class="split">
     <div class="lists">
+      <div class="filterrow">
+        <Icon name="search" size={18} />
+        <input class="filter" placeholder={t("d_filter")} bind:value={filter} onkeydown={(e) => e.key === "Escape" && (filter = "")} />
+        {#if filter}<button class="btn icon flat sm" title={t("d_close")} onclick={() => (filter = "")}><Icon name="close" size={16} /></button>{/if}
+      </div>
       <div class="sheet">
         <div class="sh"><span class="grow">{t("d_chains_title")}</span><span class="n">{chains.length}</span></div>
         {#if !store.chains.length}
@@ -198,10 +202,11 @@
       </div>
     </div>
 
+    {#if selected !== null}
+    <!-- The editor slides over the list's right side; the list stays usable (click another row to switch). -->
     <aside class="panel island">
-      {#if selected === null}
-        <div class="hint">{t("d_servers_panel_hint")} {t("d_chains_panel_hint")}</div>
-      {:else if selKind === "server"}
+      <button class="btn icon flat close" title={t("d_close")} onclick={() => (selected = null)}><Icon name="close" size={20} /></button>
+      {#if selKind === "server"}
         <div class="row nowrap">
           <h2 class="grow ellipsis">{selServer?.name ?? t("add_server")}</h2>
           {#if selServer}
@@ -235,8 +240,10 @@
         {/key}
       {/if}
     </aside>
+    {/if}
   </div>
 </div>
+<svelte:window onkeydown={(e) => e.key === "Escape" && selected !== null && !deleting && !sharing && !pasteOpen && (selected = null)} />
 
 {#if sharing}<ShareDialog {...sharing} onclose={() => (sharing = null)} />{/if}
 {#if sharingAll}<ShareDialog kind="all" onclose={() => (sharingAll = false)} />{/if}
@@ -263,8 +270,13 @@
 <style>
   .page { display: grid; gap: 16px; grid-template-rows: auto 1fr; height: 100%; min-height: 0; }
   .head { gap: 12px; }
-  .filter { width: 220px; border-radius: 20px; padding: 0 16px; background: var(--s); border-color: transparent; }
-  .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: 16px; min-height: 0; }
+  /* The filter sits on top of the list, across its width. */
+  .filterrow { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; padding: 0 6px 0 14px; height: 40px; border-radius: 20px; background: var(--s); color: var(--muted); }
+  .filter { flex: 1; min-width: 0; border: 0; background: transparent; padding: 0; height: 100%; color: var(--ink); outline: none; }
+  .filterrow:focus-within { box-shadow: inset 0 0 0 2px var(--primary); }
+  .filterrow .btn.sm { width: 28px; height: 28px; }
+  /* The list takes the whole width; the editor is a drawer over its right side. */
+  .split { position: relative; min-height: 0; display: grid; }
   .lists { overflow: auto; min-width: 0; padding-right: 2px; }
   .hh.amz { background: var(--tertiary-c); color: var(--on-tertiary-c); }
   .hh.amz .host { color: inherit; font-family: var(--ui); }
@@ -275,7 +287,13 @@
   .pr { margin-left: 4px; }
   .sheet > .hint { padding: 2px 16px 8px; }
   /* One column that never grows past the panel: a long name is cut, the buttons stay in view. */
-  .panel { overflow: auto; overflow-x: hidden; min-height: 0; align-content: start; grid-template-columns: minmax(0, 1fr); }
+  .panel { position: absolute; top: 0; right: 0; bottom: 0; width: min(420px, 100%); z-index: 5; overflow: auto; overflow-x: hidden;
+    align-content: start; grid-template-columns: minmax(0, 1fr); box-shadow: var(--shadow-dlg); animation: drawerin 180ms cubic-bezier(0.2, 0, 0, 1); }
+  .panel > .close { position: absolute; top: 12px; right: 12px; z-index: 1; }
+  /* The editor's own title row leaves room for the close button. */
+  .panel > :global(:nth-child(2)) { padding-right: 40px; }
+  @keyframes drawerin { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .panel { animation: none; } }
   /* Test all: the icon turns while tests run (one row testing no longer blocks it). */
   .btn.spin :global(svg) { animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }

@@ -6,4 +6,4 @@ Exec=sockmnezia
 Icon=sockmnezia
 Categories=Network;
 Terminal=false
-StartupWMClass=sockmnezia
+StartupWMClass=io.nuc134r.sockmnezia

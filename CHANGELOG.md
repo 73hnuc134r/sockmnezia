@@ -3,6 +3,11 @@
 Each `## <version>` section becomes the GitHub release notes for that tag (tool/changelog.sh) and is
 shown in the app's update card. Write for people using the app, not for developers.
 
+## 1.1.21
+
+- The "Amnezia subscription" screen is called "Amnezia" (not to be confused with Xray subscriptions).
+- Countries of servers with a domain name: a name that couldn't be looked up is tried again when the proxy starts.
+
 ## 1.1.20
 
 - Group order: touch and hold a server, then drag it. A plain swipe over the list scrolls again instead of moving

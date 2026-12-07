@@ -618,3 +618,24 @@ a glibc newer than 2.34 (RHEL 9 and its clones, Fedora 35+, Debian 12; the oldes
 we aim at). The release runner is pinned (`ubuntu-24.04`, glibc 2.39) so a runner update can't change the toolchain
 under us; the check, not the pin, is what guards the promise. Rejected: building in an old-distro container (more
 CI setup for the same result while only one symbol is affected).
+
+## D53 · Desktop layout: no mode box on Connect, editor as a drawer; Linux app id (2026-12-07)
+
+- Connect drops "How apps use it" and the local proxy box (owner). The mode menu in the action bar already
+  describes each mode; the warnings that box carried (TUN blocking while stopped, the TUN DNS warning, a system proxy
+  that failed or is unsupported, failed logins) show under the chain. The proxy link and its copy buttons moved to
+  Settings → Local proxy.
+- Servers: the list takes the whole width (rows have room for their columns); the editor is a drawer over the list's
+  right side instead of a fixed column. Rejected: a separate window (state and focus across two webviews for little
+  gain). Hosts start open on desktop (owner); Android keeps them folded.
+- Snackbars top right, each with a close button.
+- Linux: the GTK application id is `io.nuc134r.sockmnezia` and the .desktop file has the same name: GTK takes the
+  window's Wayland app_id / X11 class from it, and the desktop finds the icon through the matching .desktop file.
+  Wails' default (`org.wails.sockmnezia`) matched nothing. The tray item's title is set on Linux (Wails defaults
+  it to "Wails", which shows as the tooltip's header).
+- Hostname countries (D51): a failed lookup is kept 10 minutes (was an hour) and dropped when the proxy starts
+  (a TUN kill switch or a network still coming up makes lookups fail); a country found after the list was returned
+  calls the app's `SetOnHostCountries` hook, and the desktop reloads its lists.
+- "Subscription" in Settings is "Amnezia" on both apps (owner): it is the Amnezia Premium setup, and "subscription"
+  would be read as Xray subscription links, which the app doesn't support yet.
+

@@ -44,7 +44,7 @@ fi
 if [[ "$what" == linux || "$what" == all ]]; then
   VERSION="$v" bash "$root/tool/desktop-build.sh" linux/amd64 "$tmp/sockmnezia"
   mkdir -p "$tmp/$name"
-  cp "$tmp/sockmnezia" build/appicon.png build/linux/sockmnezia.desktop "$tmp/$name/"
+  cp "$tmp/sockmnezia" build/appicon.png build/linux/io.nuc134r.sockmnezia.desktop "$tmp/$name/"
   tar -C "$tmp" -czf "$dist/$name-linux-x64.tar.gz" "$name"
   mkdir -p build/bin && cp "$tmp/sockmnezia" build/bin/sockmnezia
   for fmt in deb rpm; do

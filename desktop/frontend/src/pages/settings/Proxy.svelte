@@ -1,8 +1,9 @@
 <script lang="ts">
   import { untrack } from "svelte";
+  import { Clipboard } from "@wailsio/runtime";
   import { Core, Desktop, type engine } from "../../lib/api";
   import { store } from "../../lib/store.svelte";
-  import { t } from "../../lib/i18n";
+  import { t, tp } from "../../lib/i18n";
   import Switch from "../../components/Switch.svelte";
   import Icon from "../../components/Icon.svelte";
 
@@ -28,6 +29,16 @@
       udp !== settings.inbound.udp || listen !== settings.inbound.listen ||
       (httpOn ? httpPort : "") !== (settings.inbound.http_port ? String(settings.inbound.http_port) : ""),
   );
+  // The saved proxy as a link for apps (moved here from Connect): password hidden until shown.
+  let showLink = $state(false);
+  const ib = $derived(settings.inbound);
+  const socksLink = (full: boolean) => `socks5://${ib.user}:${full ? ib.pass : "••••••••"}@${ib.listen}:${ib.socks_port}`;
+  const httpLink = $derived(ib.http_port ? `http://${ib.listen}:${ib.http_port}` : "");
+  async function copy(text: string) {
+    await Clipboard.SetText(text);
+    store.toast(t("share_copied"));
+  }
+
   const credBad = $derived(!credentialOk.test(user) || !credentialOk.test(pass));
 
   // Applied as you go, like every other setting: text fields when they lose focus or on Enter, switches and
@@ -53,6 +64,13 @@
 
 <div class="card">
   <h3>{t("local_proxy")}</h3>
+  <div class="link">
+    <span class="mono grow ellipsis selectable">{socksLink(showLink)}</span>
+    <button class="btn icon flat" title={showLink ? t("hide") : t("show")} onclick={() => (showLink = !showLink)}><Icon name={showLink ? "eyeoff" : "eye"} size={18} /></button>
+    <button class="btn outline small" onclick={() => copy(socksLink(true))}><Icon name="copy" size={16} />SOCKS5</button>
+    {#if httpLink}<button class="btn outline small" title={t("d_same_credentials")} onclick={() => copy(httpLink)}><Icon name="copy" size={16} />HTTP</button>{/if}
+  </div>
+  {#if store.status && store.status.auth_failures > 0}<div class="hint warn">{tp("auth_failures", store.status.auth_failures)}</div>{/if}
   <div class="grid">
     <div class="field"><label for="p-port">{t("socks_port")}</label>
       <div class="row nowrap"><input id="p-port" class="mono" bind:value={port} onblur={apply} onkeydown={enter} />
@@ -83,6 +101,8 @@
 </div>
 
 <style>
+  .link { display: flex; gap: 8px; align-items: center; min-width: 0; background: var(--s); border-radius: 12px; padding: 4px 8px 4px 14px; }
+  .link .mono { color: var(--muted); font-size: 13px; }
   .grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
   .narrow { max-width: 260px; }
 </style>

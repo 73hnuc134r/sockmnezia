@@ -15,8 +15,8 @@ contents:
     dst: /usr/bin/sockmnezia
   - src: build/appicon.png
     dst: /usr/share/icons/hicolor/512x512/apps/sockmnezia.png
-  - src: build/linux/sockmnezia.desktop
-    dst: /usr/share/applications/sockmnezia.desktop
+  - src: build/linux/io.nuc134r.sockmnezia.desktop
+    dst: /usr/share/applications/io.nuc134r.sockmnezia.desktop
 scripts:
   # Removes the TUN service (and its firewall rules) the app installed for TUN mode.
   postremove: build/linux/postremove.sh

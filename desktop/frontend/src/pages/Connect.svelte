@@ -1,10 +1,9 @@
 <script lang="ts">
-  import { Clipboard } from "@wailsio/runtime";
-  import { Core, Desktop, type engine } from "../lib/api";
+  import { Desktop } from "../lib/api";
   import { store } from "../lib/store.svelte";
   import { t, tp } from "../lib/i18n";
   import { bytes, countryName, duration, rate, strategyKey } from "../lib/format";
-  import { coreError, errorText } from "../lib/errors";
+  import { errorText } from "../lib/errors";
   import Icon from "../components/Icon.svelte";
   import ServerTags from "../components/ServerTags.svelte";
   import UpdateButton from "../components/UpdateButton.svelte";
@@ -12,20 +11,11 @@
   import Spark from "../components/Spark.svelte";
 
   const st = $derived(store.status);
-  let settings = $state<engine.Settings | null>(null);
-  let showPass = $state(false);
 
   const probe = $derived(store.probe);
 
-  $effect(() => {
-    void store.chains; // reload with the lists
-    Core.Settings().then((s) => (settings = s));
-  });
 
   const title = $derived(st?.server_id ? (store.servers.find((s) => s.id === st.server_id)?.name ?? "") : (st?.chain_name ?? ""));
-  const socks = $derived(settings ? `socks5://${settings.inbound.user}:${showPass ? settings.inbound.pass : "••••••••"}@${settings.inbound.listen}:${settings.inbound.socks_port}` : "");
-  const socksFull = $derived(settings ? `socks5://${settings.inbound.user}:${settings.inbound.pass}@${settings.inbound.listen}:${settings.inbound.socks_port}` : "");
-  const http = $derived(settings && settings.inbound.http_port ? `http://${settings.inbound.listen}:${settings.inbound.http_port}` : "");
   const lastDown = $derived(store.downRate.at(-1) ?? 0);
   const lastUp = $derived(store.upRate.at(-1) ?? 0);
 
@@ -35,11 +25,6 @@
   Desktop.TUNDNSWarning().then((w) => (dnsWarning = w));
   // Uptime, refreshed with the status (every second).
   const uptime = $derived(st?.running && st.started_at ? duration(Date.now() - new Date(st.started_at).getTime()) : "");
-
-  async function copy(text: string) {
-    await Clipboard.SetText(text);
-    store.toast(t("share_copied"));
-  }
 </script>
 
 <div class="page">
@@ -93,6 +78,13 @@
         <div class="hint">{t("chain_none")}</div>
       {/if}
       {#if st?.chain_error}<div class="hint warn">{errorText(st.chain_error)}</div>{/if}
+      <!-- What the retired "How apps use it" box warned about (the modes are described in the mode menu). -->
+      {#if store.modeBusy}<div class="hint">{t("d_mode_waiting")}</div>{/if}
+      {#if mode === "tun" && dnsWarning}<div class="hint warn">{t("d_tun_dns_warning")}</div>{/if}
+      {#if mode === "tun" && st && !st.running}<div class="hint warn">{t("d_tun_blocking")}</div>{/if}
+      {#if mode === "system" && st && sys && !sys.supported}<div class="hint warn selectable">{t("d_mode_unsupported", st.system_proxy_port)}</div>
+      {:else if mode === "system" && sys?.error}<div class="hint warn">{t("d_mode_failed", sys.error)}</div>{/if}
+      {#if st && st.auth_failures > 0}<div class="hint warn">{tp("auth_failures", st.auth_failures)}</div>{/if}
       {#if probe.state === "done" && probe.exit_is_entry}<div class="hint warn">{t("exit_is_entry", probe.ip)}</div>{/if}
       <span class="grow"></span>
       <div class="tiles">
@@ -102,54 +94,6 @@
       </div>
     </section>
    </div>
-   <div class="right">
-
-    <section class="island">
-      <span class="cap">{t("d_how_apps")}</span>
-      <b>{t(mode === "tun" ? "d_mode_tun" : mode === "system" ? "d_mode_system" : "d_mode_off")}</b>
-      {#if store.modeBusy}<div class="hint">{t("d_mode_waiting")}</div>{/if}
-      {#if st}
-        <div class="modeinfo">
-          <div class="hint">{t(mode === "tun" ? "d_mode_tun_hint" : mode === "system" ? "d_mode_system_hint" : "d_mode_off_hint")}</div>
-          {#if mode === "tun"}
-            <div class="hint">{t("d_mode_tun_service")}</div>
-            {#if dnsWarning}<div class="hint warn">{t("d_tun_dns_warning")}</div>{/if}
-            {#if !st.running}<div class="hint warn">{t("d_tun_blocking")}</div>{/if}
-          {:else}
-            <div class="hint">{t("d_mode_tun_admin")}</div>
-          {/if}
-          {#if mode === "system"}
-            <div class="hint warn">{t("d_mode_warning")}</div>
-            {#if sys && !sys.supported}
-              <div class="hint warn selectable">{t("d_mode_unsupported", st.system_proxy_port)}</div>
-            {:else if sys?.error}
-              <div class="hint warn">{t("d_mode_failed", sys.error)}</div>
-            {:else if sys?.applied}
-              <div class="hint okc">✓ {t("d_mode_applied")} · <span class="mono">127.0.0.1:{st.system_proxy_port}</span></div>
-            {/if}
-            <div class="hint">{t("d_mode_restore")}</div>
-          {/if}
-        </div>
-      {/if}
-    </section>
-
-    {#if settings}
-      <section class="island">
-        <span class="cap">{t("d_local_proxy")}</span>
-        <div class="kv"><span>SOCKS5</span><span class="mono selectable">{settings.inbound.listen}:{settings.inbound.socks_port}</span></div>
-        {#if http}<div class="kv"><span>HTTP</span><span class="mono selectable">{settings.inbound.listen}:{settings.inbound.http_port}</span></div>{/if}
-        <div class="row nowrap">
-          <span class="mono grow ellipsis selectable dim">{socks}</span>
-          <button class="btn icon flat" title={showPass ? t("hide") : t("show")} onclick={() => (showPass = !showPass)}><Icon name={showPass ? "eyeoff" : "eye"} size={18} /></button>
-        </div>
-        <div class="row">
-          <button class="btn outline small" onclick={() => copy(socksFull)}><Icon name="copy" size={16} />SOCKS5</button>
-          {#if http}<button class="btn outline small" title={t("d_same_credentials")} onclick={() => copy(http)}><Icon name="copy" size={16} />HTTP</button>{/if}
-        </div>
-        {#if st && st.auth_failures > 0}<div class="hint warn">{tp("auth_failures", st.auth_failures)}</div>{/if}
-      </section>
-    {/if}
-   </div>
   </div>
 
 </div>
@@ -157,12 +101,9 @@
 <style>
   .page { display: flex; flex-direction: column; gap: 20px; min-height: 100%; }
   .banner { background: var(--secondary-c); color: var(--on-secondary-c); border-radius: 16px; padding: 8px 8px 8px 16px; }
-  /* Two columns: the chain, then mode and local proxy. */
-  .grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; flex: 1; align-items: start; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; flex: 1; align-items: start; }
   .left { display: flex; flex-direction: column; align-self: stretch; }
   .left > .chain { flex: 1; }
-  .right { display: grid; gap: 16px; }
-  @media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } }
   .hops { display: grid; }
   .inuse { display: flex; gap: 5px; align-items: center; color: var(--primary); }
   .inuse b { font-weight: 600; }
@@ -177,6 +118,4 @@
   .tile { background: var(--s); border-radius: 16px; padding: 10px 14px; display: grid; gap: 2px; min-width: 0; }
   .tile b { font-size: 18px; font-weight: 500; font-variant-numeric: tabular-nums; }
   .tl { font-size: 12px; color: var(--muted); }
-  .modeinfo { display: grid; gap: 6px; }
-  .kv { display: flex; justify-content: space-between; gap: 12px; }
 </style>

@@ -18,7 +18,7 @@ import (
 const (
 	hostLookupWait = 3 * time.Second
 	hostGeoTTL     = 24 * time.Hour
-	hostGeoFailTTL = time.Hour
+	hostGeoFailTTL = 10 * time.Minute
 )
 
 type hostGeoEntry struct {
@@ -28,9 +28,33 @@ type hostGeoEntry struct {
 }
 
 type hostGeoCache struct {
-	mu   sync.Mutex
-	m    map[string]hostGeoEntry
-	busy map[string]bool // lookups in flight
+	mu      sync.Mutex
+	m       map[string]hostGeoEntry
+	busy    map[string]bool // lookups in flight
+	notify  func()          // SetOnHostCountries
+	pending bool            // a notify call is scheduled
+}
+
+// SetOnHostCountries sets f, called (once for a burst) when a lookup that finished after the list was returned found
+// a new country: the app then reloads its lists. A list asked for before the network works, or while the lookups
+// take longer than the list waits, would otherwise miss those countries until something else reloads it.
+func (e *Engine) SetOnHostCountries(f func()) {
+	e.hostGeo.mu.Lock()
+	e.hostGeo.notify = f
+	e.hostGeo.mu.Unlock()
+}
+
+// RetryHostCountries forgets failed lookups, so the next list tries them again (called when the proxy starts: a
+// TUN kill switch or a network that just came up can make lookups fail before that).
+func (e *Engine) RetryHostCountries() {
+	c := &e.hostGeo
+	c.mu.Lock()
+	for h, en := range c.m {
+		if !en.ok {
+			delete(c.m, h)
+		}
+	}
+	c.mu.Unlock()
 }
 
 // resolveReserved lets tests resolve reserved names through a replaced lookupHostIPs.
@@ -140,7 +164,18 @@ func (e *Engine) resolveHostCountry(host string) {
 	}
 	c := &e.hostGeo
 	c.mu.Lock()
+	changed := country != "" && c.m[host].country != country
 	c.m[host] = hostGeoEntry{country: country, at: time.Now(), ok: err == nil && country != ""}
 	delete(c.busy, host)
+	if changed && c.notify != nil && !c.pending {
+		c.pending = true
+		f := c.notify
+		time.AfterFunc(500*time.Millisecond, func() {
+			c.mu.Lock()
+			c.pending = false
+			c.mu.Unlock()
+			f()
+		})
+	}
 	c.mu.Unlock()
 }

@@ -580,6 +580,7 @@ func (e *Engine) startLocked() error {
 	}
 	e.inst = inst
 	e.startedAt = time.Now()
+	go e.RetryHostCountries()
 	e.statsStartLocked()
 	e.sessionStartLocked()
 	hops := 0

@@ -90,7 +90,7 @@
     <string name="tab_settings">Settings</string>
     <string name="title_routing">Routing</string>
     <string name="title_settings">Settings</string>
-    <string name="title_amnezia">Amnezia subscription</string>
+    <string name="title_amnezia">Amnezia</string>
     <string name="title_health">Background work</string>
     <string name="title_logs">Log</string>
     <string name="title_about">About</string>
@@ -231,7 +231,7 @@
     <string name="amnezia">Amnezia Premium</string>
     <string name="amnezia_not_set_up">Add your subscription key and the gateway key first.</string>
     <string name="amnezia_set_up">Set up</string>
-    <string name="amnezia_settings">Subscription</string>
+    <string name="amnezia_settings">Amnezia</string>
     <string name="location_default">Default location</string>
     <string name="location_find_fastest">Find fastest</string>
     <string name="location_fastest_title">Fastest location</string>
@@ -435,7 +435,7 @@
     <string name="notif_title">↓ %1$s/s  ↑ %2$s/s • %3$s</string>
     <string name="notif_failed">Could not start: %1$s</string>
     <string name="err_invalid_key">This is not a Premium subscription key.</string>
-    <string name="err_no_gateway_key">No gateway key yet: pick the official Amnezia APK in Subscription.</string>
+    <string name="err_no_gateway_key">No gateway key yet: pick the official Amnezia APK in Amnezia settings.</string>
     <string name="err_gateway_wrong_key">The gateway did not accept any key (old APK?), or something on the network answered instead of it.</string>
     <string name="err_gateway_unreachable">The Amnezia gateway is unreachable. If it is blocked, turn on \"Reach Amnezia through own server\".</string>
     <string name="err_device_limit">All device slots of the subscription are used. Free one in the Amnezia personal dashboard.</string>
@@ -447,7 +447,7 @@
     <string name="err_rate_limit">Too many requests. Try again later.</string>
     <string name="err_update_required">Amnezia asks for a newer app version. Update sockmnezia.</string>
     <string name="err_gateway_error">Amnezia gateway error.</string>
-    <string name="err_no_config">No Amnezia configuration yet. Get it in Subscription.</string>
+    <string name="err_no_config">No Amnezia configuration yet. Get it in Amnezia settings.</string>
     <string name="err_no_own_server">The server is gone; pick another one.</string>
     <string name="err_geo_busy">Geo files are already being updated.</string>
     <string name="err_json_only">This server can only be edited as JSON.</string>

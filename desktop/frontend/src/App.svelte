@@ -49,7 +49,6 @@
 <div class="shell">
   <nav class="rail">
     {#each nav as n}
-      {#if n.id === "settings"}<span class="grow"></span>{/if}
       <button class="nav" class:on={store.page === n.id} onclick={() => (store.page = n.id)}>
         <span class="ind"><Icon name={n.icon} size={22} /></span>
         <span class="lbl">{t(n.label)}</span>
@@ -83,7 +82,6 @@
   .nav.on .ind { background: var(--secondary-c); color: var(--on-secondary-c); }
   .lbl { font: 500 12px/16px var(--ui); text-align: center; max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .nav.on .lbl { font-weight: 600; }
-  .grow { flex: 1; }
   /* The page area: the page scrolls, the action bar under it stays (every page, the full width). */
   .area { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 12px; padding: 12px 12px 12px 0; min-width: 0; min-height: 0; height: 100vh; }
   .main { background: var(--surface); border-radius: var(--r-island); padding: 28px 32px 20px; overflow: auto; min-width: 0; min-height: 0; }

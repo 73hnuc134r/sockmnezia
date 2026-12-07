@@ -87,7 +87,9 @@ func (d *desk) startProxy(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, 180*time.Second)
 	defer cancel()
 	if d.e.GetSettings().Options.Mode == engine.ModeVPN {
-		return d.startTUN(ctx)
+		err := d.startTUN(ctx)
+		d.e.RetryHostCountries() // lookups the kill switch blocked while stopped
+		return err
 	}
 	return d.e.Start(ctx)
 }

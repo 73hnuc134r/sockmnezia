@@ -1,12 +1,14 @@
 <script lang="ts">
   import { t } from "../lib/i18n";
+  import { errorText } from "../lib/errors";
   // Country code + the last test as a pill; failures dimmed red; nothing when untested and not clickable.
   // With ontest the pill is the test button (click), and its tooltip shows the exit IP of the last test.
   let { ms = 0, error = "", testing = false, title = "", cc = "", ontest }: {
     ms?: number; error?: string; testing?: boolean; title?: string; cc?: string; ontest?: () => void;
   } = $props();
   const bad = $derived(!testing && !!error);
-  const tip = $derived([title, ontest ? t("d_click_to_test") : ""].filter(Boolean).join(" · "));
+  // A failure says why (the error code's text), like tapping a failed ping on Android.
+  const tip = $derived([bad ? errorText({ code: error }) : title, ontest ? t("d_click_to_test") : ""].filter(Boolean).join(" · "));
   function run(e: Event) {
     e.stopPropagation();
     e.preventDefault(); // inside a <label> (group editor) a click would also toggle its checkbox

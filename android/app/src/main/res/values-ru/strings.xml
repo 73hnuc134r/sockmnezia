@@ -89,7 +89,7 @@
     <string name="tab_settings">Настройки</string>
     <string name="title_routing">Маршрутизация</string>
     <string name="title_settings">Настройки</string>
-    <string name="title_amnezia">Подписка Amnezia</string>
+    <string name="title_amnezia">Amnezia</string>
     <string name="title_health">Работа в фоне</string>
     <string name="title_logs">Журнал</string>
     <string name="title_about">О приложении</string>
@@ -230,7 +230,7 @@
     <string name="amnezia">Amnezia Premium</string>
     <string name="amnezia_not_set_up">Сначала добавьте ключ подписки и ключ шлюза.</string>
     <string name="amnezia_set_up">Настроить</string>
-    <string name="amnezia_settings">Подписка</string>
+    <string name="amnezia_settings">Amnezia</string>
     <string name="location_default">Локация по умолчанию</string>
     <string name="location_find_fastest">Найти самую быструю</string>
     <string name="location_fastest_title">Самая быстрая локация</string>
@@ -434,7 +434,7 @@
     <string name="notif_title">↓ %1$s/с  ↑ %2$s/с • %3$s</string>
     <string name="notif_failed">Не удалось запустить: %1$s</string>
     <string name="err_invalid_key">Это не ключ подписки Premium.</string>
-    <string name="err_no_gateway_key">Нет ключа шлюза: выберите официальный APK Amnezia в разделе «Подписка».</string>
+    <string name="err_no_gateway_key">Нет ключа шлюза: выберите официальный APK Amnezia в настройках Amnezia.</string>
     <string name="err_gateway_wrong_key">Шлюз не принял ни один ключ (старый APK?) или вместо него ответил кто-то в сети.</string>
     <string name="err_gateway_unreachable">Шлюз Amnezia недоступен. Если он заблокирован, включите «Связь с Amnezia через свой сервер».</string>
     <string name="err_device_limit">Все устройства подписки заняты. Освободите одно в личном кабинете Amnezia.</string>
@@ -446,7 +446,7 @@
     <string name="err_rate_limit">Слишком много запросов. Попробуйте позже.</string>
     <string name="err_update_required">Amnezia требует новую версию приложения. Обновите sockmnezia.</string>
     <string name="err_gateway_error">Ошибка шлюза Amnezia.</string>
-    <string name="err_no_config">Ещё нет конфигурации Amnezia. Получите её в разделе «Подписка».</string>
+    <string name="err_no_config">Ещё нет конфигурации Amnezia. Получите её в настройках Amnezia.</string>
     <string name="err_no_own_server">Сервера больше нет, выберите другой.</string>
     <string name="err_geo_busy">Геофайлы уже обновляются.</string>
     <string name="err_json_only">Этот сервер можно редактировать только как JSON.</string>

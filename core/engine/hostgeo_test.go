@@ -7,6 +7,7 @@ import (
 	"os"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/nuc134r/sockmnezia/core/internal/geotest"
 )
@@ -45,10 +46,55 @@ func TestHostCountries(t *testing.T) {
 		t.Fatalf("lookups: %d", n)
 	}
 	e.ServerViews()
-	if n := lookups.Load(); n != 2 { // cached (the failure too, for an hour)
+	if n := lookups.Load(); n != 2 { // cached (the failure too, for a while)
 		t.Fatalf("lookups after cache: %d", n)
 	}
 	if got := e.cachedHostCountry("ru.example.com"); got != "RU" {
 		t.Fatalf("cached: %q", got)
+	}
+}
+
+// A failed lookup is tried again after RetryHostCountries (the proxy started), and a country found after the list
+// was returned is announced through SetOnHostCountries, so the app reloads its lists.
+func TestHostCountriesRetryAndNotify(t *testing.T) {
+	e, _ := Open(t.TempDir(), nil, "android")
+	os.MkdirAll(e.GeoDir(), 0o700)
+	if err := geotest.Write(e.GeoDir()); err != nil {
+		t.Fatal(err)
+	}
+	var up atomic.Bool
+	release := make(chan struct{})
+	old := lookupHostIPs
+	lookupHostIPs = func(_ context.Context, host string) ([]net.IP, error) {
+		if !up.Load() {
+			return nil, errors.New("network is unreachable")
+		}
+		<-release // answers only after the list stopped waiting
+		return []net.IP{net.ParseIP("198.51.100.7")}, nil
+	}
+	resolveReserved = true
+	t.Cleanup(func() { lookupHostIPs, resolveReserved = old, false })
+	notified := make(chan struct{}, 4)
+	e.SetOnHostCountries(func() { notified <- struct{}{} })
+
+	e.AddOwnServer("trojan://p@ru.example.com:443#a", "")
+	if v := e.ServerViews(); v[0].HostCountry != "" {
+		t.Fatalf("offline: %q", v[0].HostCountry)
+	}
+	up.Store(true)
+	e.ServerViews() // the failure is cached: no new lookup, nothing to wait for
+	e.RetryHostCountries()
+	start := time.Now()
+	go func() { time.Sleep(hostLookupWait + 200*time.Millisecond); close(release) }()
+	if v := e.ServerViews(); v[0].HostCountry != "" || time.Since(start) > hostLookupWait+time.Second {
+		t.Fatalf("slow lookup: %q after %v", v[0].HostCountry, time.Since(start))
+	}
+	select {
+	case <-notified:
+	case <-time.After(5 * time.Second):
+		t.Fatal("no notification after the late answer")
+	}
+	if v := e.ServerViews(); v[0].HostCountry != "RU" {
+		t.Fatalf("after notify: %q", v[0].HostCountry)
 	}
 }
