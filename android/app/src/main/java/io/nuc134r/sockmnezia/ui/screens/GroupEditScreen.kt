@@ -152,13 +152,13 @@ fun GroupEditScreen(nav: NavController, id: String) {
                     runCatching { servers = Core.ownServers() }
                 }
             }
-            // Priority: the picked servers in order, reordered by dragging (no grouping: the order is the point).
+            // Priority: the picked servers in order, reordered by touch-and-hold then drag (no grouping: the order is the point).
             if (strategy == GroupStrategy.PRIORITY && members.isNotEmpty()) {
                 Island(title = stringResource(R.string.group_order)) {
-                    Hint(stringResource(R.string.group_order_hint), modifier = Modifier.padding(horizontal = 8.dp))
+                    Hint(stringResource(R.string.group_order_hint_touch), modifier = Modifier.padding(horizontal = 8.dp))
                     ReorderColumn(members, onMove = { from, to ->
                         members = members.toMutableList().apply { add(to, removeAt(from)) }
-                    }) { i, sid, dragging, handle ->
+                    }) { i, sid, dragging ->
                         val s = servers.firstOrNull { it.id == sid }
                         GroupRow(i, members.size, selected = dragging, compact = true) {
                             Text("${i + 1}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
@@ -167,7 +167,7 @@ fun GroupEditScreen(nav: NavController, id: String) {
                                 if (s != null) ServerTags(s.protocol, s.security, s.network, s.port)
                             }
                             if (s != null) PingPill(s.last, testing[sid] == true) { testOne(sid) }
-                            Icon(DragIcon, stringResource(R.string.group_drag), handle.size(40.dp).padding(8.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(DragIcon, stringResource(R.string.group_drag_hold), Modifier.size(40.dp).padding(8.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }

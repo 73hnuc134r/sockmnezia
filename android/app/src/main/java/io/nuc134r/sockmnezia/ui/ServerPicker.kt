@@ -3,7 +3,7 @@ package io.nuc134r.sockmnezia.ui
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -140,29 +140,34 @@ fun PickRow(index: Int, count: Int, s: OwnServer, checked: Boolean, onToggle: ()
 val DragIcon by lazy { pathIcon("DragHandle", "M20,9H4v2h16V9zM4,15h16v-2H4v2z") }
 
 /**
- * A flat list reordered by dragging each row's handle: [item] gets the row's index and the modifier to put on its
- * handle; [onMove] moves a key from one index to the next as the row is dragged past its neighbour.
+ * A flat list reordered by touching and holding a row, then dragging it (a plain swipe still scrolls the screen):
+ * [item] gets the row's index and whether it is being dragged; [onMove] moves a key from one index to the next as the
+ * row is dragged past its neighbour.
  */
 @Composable
 fun ReorderColumn(
     keys: List<String>,
     onMove: (from: Int, to: Int) -> Unit,
     modifier: Modifier = Modifier,
-    item: @Composable (index: Int, key: String, dragging: Boolean, handle: Modifier) -> Unit,
+    item: @Composable (index: Int, key: String, dragging: Boolean) -> Unit,
 ) {
     val heights = remember { mutableStateMapOf<String, Int>() }
     var dragging by remember { mutableStateOf<String?>(null) }
     var offset by remember { mutableFloatStateOf(0f) }
     val current by rememberUpdatedState(keys)
     val move by rememberUpdatedState(onMove)
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(GroupGap)) {
         keys.forEachIndexed { i, k ->
             androidx.compose.runtime.key(k) {
                 val isDragged = dragging == k
-                val handle = Modifier.pointerInput(k) {
+                val drag = Modifier.pointerInput(k) {
                     val gap = GroupGap.toPx()
-                    detectDragGestures(
-                        onDragStart = { dragging = k; offset = 0f },
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = {
+                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                            dragging = k; offset = 0f
+                        },
                         onDragEnd = { dragging = null; offset = 0f },
                         onDragCancel = { dragging = null; offset = 0f },
                     ) { change, d ->
@@ -170,7 +175,7 @@ fun ReorderColumn(
                         offset += d.y
                         val list = current
                         val at = list.indexOf(k)
-                        if (at < 0) return@detectDragGestures
+                        if (at < 0) return@detectDragGesturesAfterLongPress
                         val next = list.getOrNull(at + 1)
                         val prev = list.getOrNull(at - 1)
                         if (next != null && offset > (heights[next] ?: 0) / 2f) {
@@ -185,8 +190,9 @@ fun ReorderColumn(
                 Box(
                     Modifier.zIndex(if (isDragged) 1f else 0f)
                         .graphicsLayer { translationY = if (isDragged) offset else 0f; shadowElevation = if (isDragged) 8f else 0f }
-                        .onGloballyPositioned { heights[k] = it.size.height },
-                ) { item(i, k, isDragged, handle) }
+                        .onGloballyPositioned { heights[k] = it.size.height }
+                        .then(drag),
+                ) { item(i, k, isDragged) }
             }
         }
     }

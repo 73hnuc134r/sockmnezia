@@ -3,6 +3,12 @@
 Each `## <version>` section becomes the GitHub release notes for that tag (tool/changelog.sh) and is
 shown in the app's update card. Write for people using the app, not for developers.
 
+## 1.1.20
+
+- Group order: touch and hold a server, then drag it. A plain swipe over the list scrolls again instead of moving
+  servers.
+- Updated a library used inside Xray (security fixes; the app does not use the affected feature).
+
 ## 1.1.19
 
 - New group mode "First live one": traffic goes through the first server in your order that answers, and moves

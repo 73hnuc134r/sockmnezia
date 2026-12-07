@@ -42,7 +42,9 @@
     <string name="group_priority_hint">Первый по вашему порядку сервер, ответивший на последнюю проверку. Трафик возвращается на сервер выше, как только тот снова отвечает.</string>
     <string name="group_order">Порядок</string>
     <string name="group_order_hint">Перетащите, чтобы задать приоритет: используется первый рабочий сервер.</string>
+    <string name="group_order_hint_touch">Нажмите на сервер и удерживайте, затем перетащите, чтобы задать приоритет: используется первый рабочий сервер.</string>
     <string name="group_drag">Перетащить</string>
+    <string name="group_drag_hold">Удерживайте, чтобы переставить</string>
     <string name="picked_of">выбрано %1$d из %2$d</string>
     <string name="group_members">Серверы (%1$d, не больше %2$d)</string>
     <string name="group_in_use">Сейчас: %1$s</string>
