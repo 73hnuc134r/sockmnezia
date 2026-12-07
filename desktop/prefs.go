@@ -10,8 +10,8 @@ import (
 
 // Prefs are the desktop app's own settings (the proxy's settings live in the engine state).
 type Prefs struct {
-	// CloseToTray: closing the window keeps the app (and the proxy) running in the tray. Default on Windows;
-	// off on Linux, where not every desktop shows tray icons.
+	// CloseToTray: closing the window keeps the app (and the proxy) running in the tray. On by default
+	// everywhere (it was off on Linux before prefs version 1, which turns it on once).
 	CloseToTray bool `json:"close_to_tray"`
 	// ConnectOnLaunch starts the proxy when the app opens (with autostart: on login).
 	ConnectOnLaunch bool `json:"connect_on_launch"`
@@ -21,7 +21,12 @@ type Prefs struct {
 	Recent []string `json:"recent"`
 	// CloseHintShown: the "still running in the tray" notice was shown once.
 	CloseHintShown bool `json:"close_hint_shown"`
+	// Version of these prefs, for one-time changes of defaults (see prefsVersion).
+	Version int `json:"version"`
 }
+
+// prefsVersion 1: closing to the tray became the default on Linux too.
+const prefsVersion = 1
 
 type prefStore struct {
 	mu   sync.Mutex
@@ -30,9 +35,17 @@ type prefStore struct {
 }
 
 func loadPrefs(dir string) *prefStore {
-	s := &prefStore{path: filepath.Join(dir, "desktop.json"), p: Prefs{CloseToTray: runtime.GOOS == "windows", CheckUpdates: true}}
+	s := &prefStore{path: filepath.Join(dir, "desktop.json"), p: Prefs{CloseToTray: true, CheckUpdates: true, Version: prefsVersion}}
 	if b, err := os.ReadFile(s.path); err == nil {
+		s.p.Version = 0 // files from before versioning have none
 		json.Unmarshal(b, &s.p)
+		if s.p.Version < 1 {
+			// The old default was off outside Windows: switch it on once there; a later choice in Settings sticks.
+			if runtime.GOOS != "windows" {
+				s.p.CloseToTray = true
+			}
+			s.p.Version = prefsVersion
+		}
 	}
 	return s
 }

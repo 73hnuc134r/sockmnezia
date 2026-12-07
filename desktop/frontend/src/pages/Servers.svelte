@@ -15,8 +15,9 @@
   import ShareDialog from "../components/ShareDialog.svelte";
   import Modal from "../components/Modal.svelte";
 
-  // Servers & chains: one sheet of one-line rows (chains, groups, then servers under a band per host); the
-  // selected row's editor on the right. Click selects, double-click connects through it.
+  // Servers & chains: one sheet of one-line rows (chains, groups, then servers under a band per host); the editor
+  // is a drawer on the right. A click on a row does nothing: its actions (make current, check, share, edit, delete)
+  // are in a ⋮ / right-click menu, so switching what the proxy uses is always a deliberate choice.
   let selKind = $state<"server" | "chain" | "group">("server");
   let selected = $state<string | null>(null); // id, or "" for a new item
   let filter = $state("");
@@ -27,6 +28,49 @@
   let pasteOpen = $state(false);
   let sharingAll = $state(false);
   let pasteText = $state("");
+  type Kind = "server" | "chain" | "group";
+  /** The open row menu, at the pointer (right-click) or under its ⋮ button. */
+  let menu = $state<{ kind: Kind; id: string; x: number; y: number } | null>(null);
+  const MenuW = 220, MenuH = 5 * 44 + 12;
+
+  function openMenu(kind: Kind, id: string, e: MouseEvent) {
+    e.stopPropagation();
+    let x = e.clientX, y = e.clientY;
+    if (e.type === "click") {
+      const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+      x = r.right - MenuW;
+      y = r.bottom + 4;
+    }
+    x = Math.max(8, Math.min(x, window.innerWidth - MenuW - 8));
+    if (y + MenuH > window.innerHeight - 8) y = Math.max(8, y - MenuH - (e.type === "click" ? 40 : 0));
+    menu = { kind, id, x, y };
+  }
+  const menuItem = $derived.by(() => {
+    if (!menu) return null;
+    const { kind, id } = menu;
+    if (kind === "server") {
+      const s = store.servers.find((x) => x.id === id);
+      return s && { name: s.name, current: st?.server_id === id, canUse: true, testKey: `s:${id}` };
+    }
+    if (kind === "group") {
+      const g = store.groups.find((x) => x.id === id);
+      return g && { name: g.name, current: st?.group_id === id, canUse: true, testKey: `c:group:${id}` };
+    }
+    const c = store.chains.find((x) => x.id === id);
+    return c && { name: c.name, current: c.active && !st?.server_id && !st?.group_id, canUse: !c.error, testKey: `c:${id}`, amz: (c.hops ?? []).some((h) => h.kind === "amnezia") };
+  });
+  async function makeCurrent(kind: Kind, id: string, name: string) {
+    await store.act(() => (kind === "server" ? Core.SetActiveServer(id) : kind === "group" ? Core.SetActiveGroup(id) : Core.SetActiveChain(id)), t("now_current", name));
+  }
+  function runMenu(action: "current" | "test" | "share" | "edit" | "delete") {
+    const m = menu!, it = menuItem!;
+    menu = null;
+    if (action === "current") void makeCurrent(m.kind, m.id, it.name);
+    else if (action === "test") void (m.kind === "server" ? store.test("", m.id) : store.test(m.kind === "group" ? `group:${m.id}` : m.id, ""));
+    else if (action === "share") sharing = { kind: m.kind, id: m.id, name: it.name, withAmnezia: !!it.amz };
+    else if (action === "edit") pick(m.kind, m.id);
+    else deleting = { kind: m.kind, id: m.id, name: it.name };
+  }
 
   const st = $derived(store.status);
   const q = $derived(filter.trim().toLowerCase());
@@ -60,16 +104,6 @@
   const protos = (c: engine.ChainInfo) =>
     [...new Set((c.hops ?? []).filter((h) => h.protocol).map((h) => (h.protocol === "shadowsocks" ? "SS" : h.protocol!.toUpperCase())))].join(" · ");
   const exitCC = (l?: engine.TestResult | null) => (l && !l.error ? (l.country ?? "") : "");
-
-  async function connectServer(id: string) {
-    await store.act(() => Core.SetActiveServer(id));
-  }
-  async function connectChain(id: string) {
-    await store.act(() => Core.SetActiveChain(id));
-  }
-  async function connectGroup(id: string) {
-    await store.act(() => Core.SetActiveGroup(id));
-  }
 
   // Interleaved by entry host, so tests running at once go to different servers: several TLS handshakes to one
   // server name in a burst can make DPI freeze it (D45; the core also gives each host one test at a time).
@@ -147,8 +181,9 @@
         {:else}
           {#each chains as c (c.id)}
             {@const on = c.active && !st?.server_id}
-            <button class="tr" class:active={on} class:sel={selKind === "chain" && selected === c.id}
-              onclick={() => pick("chain", c.id)} ondblclick={() => !c.error && connectChain(c.id)}>
+            <!-- svelte-ignore a11y_no_static_element_interactions -->
+            <div class="tr m" class:active={on} class:sel={selKind === "chain" && selected === c.id}
+              oncontextmenu={(e) => { e.preventDefault(); openMenu("chain", c.id, e); }}>
               <span class="nm">{#if on}<Icon name="check" size={16} />{/if}<span class="ellipsis">{c.name}</span></span>
               <span class="pl sub">
                 {#each c.hops ?? [] as h, i}
@@ -163,7 +198,8 @@
               </span>
               <span></span>
               <span class="pg"><Ping cc={exitCC(c.last)} ms={c.last?.ms ?? 0} error={c.last?.error ?? ""} testing={!!store.testing[`c:${c.id}`]} title={c.last?.ip ?? ""} ontest={c.error ? undefined : () => store.test(c.id, "")} /></span>
-            </button>
+              <button class="btn icon flat mn" title={t("more_actions")} onclick={(e) => openMenu("chain", c.id, e)}><Icon name="more" size={18} /></button>
+            </div>
           {/each}
         {/if}
 
@@ -171,15 +207,16 @@
           <div class="sh"><span class="grow">{t("selector_groups")}</span><span class="n">{store.groups.length}</span></div>
           {#each store.groups as g (g.id)}
             {@const on = st?.group_id === g.id}
-            <button class="tr" class:active={on} class:sel={selKind === "group" && selected === g.id}
-              onclick={() => pick("group", g.id)} ondblclick={() => connectGroup(g.id)}
-              >
+            <!-- svelte-ignore a11y_no_static_element_interactions -->
+            <div class="tr m" class:active={on} class:sel={selKind === "group" && selected === g.id}
+              oncontextmenu={(e) => { e.preventDefault(); openMenu("group", g.id, e); }}>
               <span class="nm">{#if on}<Icon name="check" size={16} />{/if}<span class="ellipsis">{g.name}</span></span>
               <span class="pl sub"><Tag text={t("d_group_size", g.members?.length ?? 0)} tone="blue" /><Tag text={t(strategyKey(g.strategy))} />
                 <span class="dim ellipsis">{(g.members ?? []).map((m) => m.name).join(" · ")}</span></span>
               <span></span>
               <span class="pg"><Ping cc={g.last && !g.last.error ? (g.last.country ?? "") : ""} ms={g.last?.ms ?? 0} error={g.last?.error ?? ""} testing={!!store.testing[`c:group:${g.id}`]} title={g.last?.ip ?? ""} ontest={() => store.test(`group:${g.id}`, "")} /></span>
-            </button>
+              <button class="btn icon flat mn" title={t("more_actions")} onclick={(e) => openMenu("group", g.id, e)}><Icon name="more" size={18} /></button>
+            </div>
           {/each}
         {/if}
 
@@ -188,7 +225,7 @@
           <div class="hint">{t("selector_no_servers")} {t("d_paste_hint")}</div>
         {/if}
         <ServerList {servers} open={!!q} activeId={st?.server_id ?? ""} selectedId={selKind === "server" ? (selected ?? "") : ""}
-          onpick={(id) => pick("server", id)} onopen={connectServer} />
+          onmenu={(id, e) => openMenu("server", id, e)} />
 
         {#if amneziaReady}
           <div class="hh amz">
@@ -216,9 +253,6 @@
           {/if}
         </div>
         {#if selServer?.used_in?.length}<div class="hint">{t("d_used_in", selServer.used_in.join(", "))}</div>{/if}
-        {#if selServer && st?.server_id !== selServer.id}
-          <button class="btn" onclick={() => connectServer(selServer.id)}><Icon name="swap" size={18} />{t("d_connect_through_this")}</button>
-        {/if}
         {#key selected}
           <ServerEditor id={selected} onsaved={(id) => { store.toast(t("srv_saved")); selected = id; }} oncancel={selected ? undefined : () => (selected = null)} />
         {/key}
@@ -243,7 +277,23 @@
     {/if}
   </div>
 </div>
-<svelte:window onkeydown={(e) => e.key === "Escape" && selected !== null && !deleting && !sharing && !pasteOpen && (selected = null)} />
+<svelte:window onkeydown={(e) => {
+  if (e.key !== "Escape") return;
+  if (menu) menu = null;
+  else if (selected !== null && !deleting && !sharing && !pasteOpen) selected = null;
+}} />
+
+{#if menu && menuItem}
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <div class="scrim" onclick={() => (menu = null)} oncontextmenu={(e) => { e.preventDefault(); menu = null; }}></div>
+  <div class="menu rowmenu" role="menu" style="left: {menu.x}px; top: {menu.y}px; width: {MenuW}px">
+    {#if !menuItem.current}<button role="menuitem" disabled={!menuItem.canUse} onclick={() => runMenu("current")}><Icon name="check" />{t("make_current")}</button>{/if}
+    <button role="menuitem" disabled={!menuItem.canUse || !!store.testing[menuItem.testKey]} onclick={() => runMenu("test")}><Icon name="test" />{t("test")}</button>
+    <button role="menuitem" onclick={() => runMenu("share")}><Icon name="share" />{t("share")}</button>
+    <button role="menuitem" onclick={() => runMenu("edit")}><Icon name="edit" />{t("chain_edit")}</button>
+    <button role="menuitem" class="danger" onclick={() => runMenu("delete")}><Icon name="trash" />{t("delete")}</button>
+  </div>
+{/if}
 
 {#if sharing}<ShareDialog {...sharing} onclose={() => (sharing = null)} />{/if}
 {#if sharingAll}<ShareDialog kind="all" onclose={() => (sharingAll = false)} />{/if}
@@ -268,6 +318,9 @@
 {/if}
 
 <style>
+  .rowmenu { position: fixed; min-width: 0; }
+  .rowmenu button:disabled { opacity: .45; cursor: default; }
+  .rowmenu .danger { color: var(--error); }
   .page { display: grid; gap: 16px; grid-template-rows: auto 1fr; height: 100%; min-height: 0; }
   .head { gap: 12px; }
   /* The filter sits on top of the list, across its width. */

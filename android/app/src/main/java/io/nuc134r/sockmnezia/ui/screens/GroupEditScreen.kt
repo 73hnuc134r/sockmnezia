@@ -20,7 +20,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -95,7 +94,6 @@ fun GroupEditScreen(nav: NavController, id: String) {
     var usedIn by remember { mutableStateOf(emptyList<String>()) }
     /** Hosts shown open; all collapsed at first. */
     val expanded = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
-    var active by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     var sharing by remember { mutableStateOf(false) }
 
@@ -109,7 +107,6 @@ fun GroupEditScreen(nav: NavController, id: String) {
                 loaded = true
             }
             usedIn = g.usedIn
-            active = g.active
         }
     }
     val valid = loaded && members.size in 2..MaxGroup
@@ -193,15 +190,6 @@ fun GroupEditScreen(nav: NavController, id: String) {
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    if (!active) {
-                        FilledTonalButton(enabled = valid, onClick = {
-                            scope.act(ctx, snackbar) {
-                                Core.saveGroup(Group(id, name, members, strategy))
-                                Core.setActiveGroup(id)
-                                nav.popBackStack()
-                            }
-                        }) { Text(stringResource(R.string.group_use), maxLines = 1) }
-                    }
                     OutlinedButton(onClick = { sharing = true }) { Text(stringResource(R.string.share)) }
                     TextButton(onClick = { deleting = true }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
                 }

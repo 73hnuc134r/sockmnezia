@@ -74,7 +74,6 @@
       {/if}
     </div>
   </div>
-  <button class="fab" onclick={() => (store.page = "servers")}><Icon name="swap" size={20} /><span class="lbl">{t("chain_switch")}</span></button>
   <button class="fab p" disabled={store.busy || store.modeBusy || (!st?.running && !!st?.chain_error)} onclick={() => store.startStop()}>
     <Icon name={st?.running ? "stop" : "play"} size={18} /><span class="lbl">{st?.running ? t("action_stop") : t("action_start")}</span>
   </button>

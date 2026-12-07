@@ -86,7 +86,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilledTonalButton
 import io.nuc134r.sockmnezia.ui.CountryPing
 import io.nuc134r.sockmnezia.ui.TipRow
 import androidx.compose.animation.AnimatedVisibility
@@ -296,15 +295,6 @@ fun ChainEditScreen(nav: NavController, id: String) {
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (status.chainId != id) {
-                    FilledTonalButton(enabled = error == null && hops.isNotEmpty(), onClick = {
-                        scope.act(ctx, snackbar) {
-                            Core.saveChain(Chain(id, name, hops))
-                            Core.setActiveChain(id)
-                            nav.popBackStack()
-                        }
-                    }) { Text(stringResource(R.string.chain_use), maxLines = 1) }
-                }
                 OutlinedButton(onClick = { sharing = true }) { Text(stringResource(R.string.share)) }
                 TextButton(onClick = { deleting = true }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
             }
@@ -321,7 +311,8 @@ fun ChainEditScreen(nav: NavController, id: String) {
         onClick = {
             if (canSave) scope.act(ctx, snackbar, ok = res.getString(R.string.chain_saved)) {
                 val saved = Core.saveChain(Chain(if (isNew) null else id, name, hops))
-                if (isNew) Core.setActiveChain(saved) // a chain just built is the one the user wants
+                // The first thing set up becomes current; otherwise switching stays a deliberate "Make current".
+                if (isNew && status.chainId == null && status.serverId == null && status.groupId == null) Core.setActiveChain(saved)
                 nav.popBackStack()
             }
         },

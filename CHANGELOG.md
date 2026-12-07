@@ -3,6 +3,12 @@
 Each `## <version>` section becomes the GitHub release notes for that tag (tool/changelog.sh) and is
 shown in the app's update card. Write for people using the app, not for developers.
 
+## 1.1.22
+
+- Servers is now its own tab. Tapping a server, chain or group no longer switches to it: use "Make current" in its
+  ⋮ menu (which also has Check, Share, Edit and Delete), so a stray tap while scrolling never changes what you use.
+- The Switch button next to Start is gone, and so are the "Use this chain" / "Use this group" buttons in the editors.
+
 ## 1.1.21
 
 - The "Amnezia subscription" screen is called "Amnezia" (not to be confused with Xray subscriptions).

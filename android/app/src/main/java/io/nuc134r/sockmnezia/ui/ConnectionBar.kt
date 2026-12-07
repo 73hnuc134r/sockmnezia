@@ -51,7 +51,7 @@ private val DockShape = RoundedCornerShape(20.dp)
 /** The home screen's thumb row (D43), right above the navigation bar: the connection status (tap = check the exit
  * address and country), the chain/server switcher, and start/stop in the bottom-right corner. */
 @Composable
-fun ThumbDock(nav: androidx.navigation.NavController) {
+fun ThumbDock() {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbar = LocalSnackbar.current
@@ -70,15 +70,9 @@ fun ThumbDock(nav: androidx.navigation.NavController) {
         Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // Switch and start/stop above the status, in the bottom-right corner under the thumb.
+        // Start/stop above the status, in the bottom-right corner under the thumb (switching is a deliberate
+        // action: the ⋮ menu of a row in the Servers tab).
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-            Surface(
-                onClick = { nav.navigate(Routes.SELECT) },
-                shape = DockShape, color = cs.secondaryContainer, contentColor = cs.onSecondaryContainer,
-                modifier = Modifier.size(DockButton),
-            ) {
-                Box(contentAlignment = Alignment.Center) { Icon(SwapIcon, stringResource(R.string.chain_switch), Modifier.size(26.dp)) }
-            }
             Surface(
                 onClick = { if (status.running) ProxyService.stop(ctx) else start() },
                 shape = DockShape, color = cs.primary, contentColor = cs.onPrimary, shadowElevation = 3.dp,
@@ -160,18 +154,6 @@ fun countryName(code: String): String? =
 /** The hops' addresses with their countries: "203.0.113.5 [DE] → …". */
 private fun routeText(chain: List<String>, countries: List<String>): String =
     chain.mapIndexed { i, addr -> withCountry(addr, countries.getOrNull(i)) }.joinToString(" → ")
-
-/** Material "swap_horiz" (left/right arrows); the core icon set does not include it. */
-val SwapIcon: ImageVector by lazy {
-    ImageVector.Builder("SwapHoriz", 24.dp, 24.dp, 24f, 24f).apply {
-        path(fill = SolidColor(Color.Black)) {
-            moveTo(6.99f, 11f); lineTo(3f, 15f); lineTo(6.99f, 19f); verticalLineTo(16f)
-            horizontalLineTo(14f); verticalLineTo(14f); horizontalLineTo(6.99f); close()
-            moveTo(21f, 9f); lineTo(17.01f, 5f); verticalLineTo(8f); horizontalLineTo(10f)
-            verticalLineTo(10f); horizontalLineTo(17.01f); verticalLineTo(13f); close()
-        }
-    }.build()
-}
 
 /** A rounded square, Material "stop"; not in the core icon set. */
 val StopIcon: ImageVector by lazy {

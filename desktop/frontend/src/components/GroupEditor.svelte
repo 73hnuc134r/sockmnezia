@@ -53,11 +53,10 @@
     else if (members.length < MaxGroup) members = [...members, sid];
   }
 
-  async function save(use: boolean) {
+  async function save() {
     const g: engine.Group = { id, name, members, strategy };
     const newID = await store.act(() => Core.SaveGroup(g), t("group_saved"));
     if (!newID) return;
-    if (use) await store.act(() => Core.SetActiveGroup(newID));
     onsaved(newID);
   }
 </script>
@@ -117,8 +116,7 @@
   <div class="row">
     {#if !id}<button class="btn flat" onclick={oncancel}>{t("cancel")}</button>{/if}
     <span class="grow"></span>
-    {#if id && st?.group_id !== id}<button class="btn" disabled={!valid} onclick={() => save(true)}>{t("group_use")}</button>{/if}
-    <button class="btn p" disabled={!valid} onclick={() => save(false)}>{t("save")}</button>
+    <button class="btn p" disabled={!valid} onclick={save}>{t("save")}</button>
   </div>
 </div>
 

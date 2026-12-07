@@ -239,7 +239,7 @@ fun HomeScreen(nav: NavController) {
             }
         }
     }
-    ThumbDock(nav)
+    ThumbDock()
     }
 }
 

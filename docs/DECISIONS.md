@@ -639,3 +639,16 @@ CI setup for the same result while only one symbol is affected).
 - "Subscription" in Settings is "Amnezia" on both apps (owner): it is the Amnezia Premium setup, and "subscription"
   would be read as Xray subscription links, which the app doesn't support yet.
 
+## D54 · Switching servers only through "Make current" (2026-12-07)
+
+What the proxy uses changes only through "Make current" in a row's ⋮ menu (desktop: also right-click) in the
+server list, on both platforms. A click on a row does nothing, and the Switch button (Android dock, desktop action
+bar), "Connect through this server" and the editors' "Use this …" buttons are gone. Switching moves traffic to
+another server and can expose a new address to DPI, so it should never happen by a stray tap or double-click while
+scrolling or opening the editor. Exceptions: the tray's "Choose what to use" menu (also a deliberate menu choice),
+and the first chain ever built becomes current when nothing else is, so a new user can press Start. On Android the
+server list is now a tab (Home, Servers, Stats, Routing, Settings) instead of a screen behind the Switch button.
+
+Desktop: closing the window hides it to the tray by default everywhere (it was Windows only, because not every
+Linux desktop shows tray icons). Prefs gained a `version`; version 1 turns it on once for existing Linux and macOS
+prefs files, and a later choice in Settings sticks.

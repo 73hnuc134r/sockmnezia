@@ -53,7 +53,6 @@
     <string name="group_none_live">No server answers yet</string>
     <string name="group_need_servers">Add at least two servers first.</string>
     <string name="group_fail_closed">The servers are checked every few minutes through the exit-IP check address, and traffic goes through a live one. Right after start, and when none answers, traffic stops: nothing goes around the group.</string>
-    <string name="group_use">Use this group</string>
     <string name="group_saved">Group saved</string>
     <string name="group_delete_q">Delete group %1$s?</string>
     <string name="group_used_in">Used in: %1$s. Take it out of those chains to delete it.</string>
@@ -139,6 +138,9 @@
     <string name="vpn_apps_system">Show system apps</string>
     <string name="vpn_apps_count">Chosen: %1$d</string>
     <string name="selector_title">Choose what to use</string>
+    <string name="tab_servers">Servers</string>
+    <string name="make_current">Make current</string>
+    <string name="now_current">Now using %1$s</string>
     <string name="selector_chains">Chains</string>
     <string name="selector_servers">Single servers</string>
     <string name="selector_no_servers">No servers yet.</string>
@@ -186,7 +188,6 @@
     <string name="ping_untested">— ms</string>
     <string name="ping_failed">failed</string>
     <string name="more_actions">More actions</string>
-    <string name="chain_switch">Switch</string>
     <string name="chain_edit">Edit</string>
     <string name="chain_phone">This phone</string>
     <string name="chain_internet">Internet</string>
@@ -200,7 +201,6 @@
     <string name="chain_move_up">Move up</string>
     <string name="chain_move_down">Move down</string>
     <string name="chain_remove_hop">Remove hop</string>
-    <string name="chain_use">Use this chain</string>
     <string name="chain_saved">Chain saved</string>
     <string name="chain_delete_q">Delete chain %1$s?</string>
     <string name="hop_of">hop %1$d of %2$d</string>

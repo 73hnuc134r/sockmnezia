@@ -61,8 +61,8 @@ export interface OfficialImport {
  */
 export interface Prefs {
     /**
-     * CloseToTray: closing the window keeps the app (and the proxy) running in the tray. Default on Windows;
-     * off on Linux, where not every desktop shows tray icons.
+     * CloseToTray: closing the window keeps the app (and the proxy) running in the tray. On by default
+     * everywhere (it was off on Linux before prefs version 1, which turns it on once).
      */
     "close_to_tray": boolean;
 
@@ -82,6 +82,11 @@ export interface Prefs {
      * CloseHintShown: the "still running in the tray" notice was shown once.
      */
     "close_hint_shown": boolean;
+
+    /**
+     * Version of these prefs, for one-time changes of defaults (see prefsVersion).
+     */
+    "version": number;
 }
 
 /**

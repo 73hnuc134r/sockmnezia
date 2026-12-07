@@ -4,6 +4,15 @@ Each `## <version>` section becomes the GitHub release notes for the `desktop-v<
 (`tool/changelog.sh <version> desktop`). The Android app has its own changelog (`CHANGELOG.md`). Write for people
 using the app.
 
+## 0.1.19
+
+- Closing the window keeps sockmnezia running in the tray by default, on Linux too (you can turn it off in
+  Settings).
+- Servers: clicking or double-clicking a row no longer switches to it. Each row has a ⋮ menu, also opened by a
+  right-click, with Make current, Check, Share, Edit and Delete.
+- The Switch button next to Start is gone, and so are "Connect through this server" and the "Use this chain" /
+  "Use this group" buttons in the editors.
+
 ## 0.1.18
 
 - Connect shows only the chain and its traffic; "How apps use it" is gone (the mode menu describes each mode, and

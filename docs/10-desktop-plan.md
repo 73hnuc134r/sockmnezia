@@ -108,7 +108,7 @@ sparkline, and the local addresses with copy buttons (`socks5://user:pass@127.0.
 ### 4.2 Servers & chains
 Two tabs, each a grid. Servers: **Name, Protocol, Address, Transport, Security, Ping, Exit** (+ selected
 marker); chains: **Name, Hops, Ping, Exit, Status**. Click a row to see/edit it in the right panel (the same
-endpoint editor as Android, fields or link/JSON); double-click = connect through it. Toolbar: Add ▾ (new server,
+endpoint editor as Android, fields or link/JSON); actions in a ⋮ / right-click menu, switching only via "Make current" (D54). Toolbar: Add ▾ (new server,
 import links, from file, scan QR from screen), Test all, Share, Delete; filter box. Ctrl+V anywhere imports.
 Chain editor in the panel with drag-and-drop hops.
 

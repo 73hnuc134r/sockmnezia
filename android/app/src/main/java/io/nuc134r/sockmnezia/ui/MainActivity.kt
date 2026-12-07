@@ -93,7 +93,7 @@ object Routes {
     fun chain(id: String) = "chain/$id"
     fun rule(index: Int) = "rule/$index"
     const val STATS = "stats"
-    val tabs = setOf(HOME, STATS, ROUTING, SETTINGS)
+    val tabs = setOf(HOME, SELECT, STATS, ROUTING, SETTINGS)
 }
 
 class MainActivity : ComponentActivity() {
@@ -133,6 +133,7 @@ fun AppRoot() {
                     NavigationBar(containerColor = levels.nav) {
                         listOf(
                             Triple(Routes.HOME, Icons.Default.Home, R.string.tab_home),
+                            Triple(Routes.SELECT, DnsIcon, R.string.tab_servers),
                             Triple(Routes.STATS, StatsIcon, R.string.tab_stats),
                             Triple(Routes.ROUTING, RoutingIcon, R.string.tab_routing),
                             Triple(Routes.SETTINGS, Icons.Default.Settings, R.string.tab_settings),
@@ -181,7 +182,7 @@ fun AppRoot() {
                 composable(Routes.HEALTH) { Screen(nav, R.string.title_health, back = true) { HealthScreen() } }
                 composable(Routes.LOGS) { Screen(nav, R.string.title_logs, back = true) { LogsScreen() } }
                 composable(Routes.ABOUT) { Screen(nav, R.string.title_about, back = true) { AboutScreen() } }
-                composable(Routes.SELECT) { Screen(nav, R.string.selector_title, back = true) { SelectScreen(nav) } }
+                composable(Routes.SELECT) { Screen(nav, R.string.tab_servers) { SelectScreen(nav) } }
                 composable(Routes.PICK_HOP, arguments = listOf(navArgument("amz") { type = NavType.StringType })) {
                     Screen(nav, R.string.chain_add_hop, back = true) { SelectScreen(nav, pickHop = it.arguments?.getString("amz") ?: "setup") }
                 }

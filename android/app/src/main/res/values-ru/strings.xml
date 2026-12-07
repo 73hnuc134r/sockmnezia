@@ -52,7 +52,6 @@
     <string name="group_none_live">Пока ни один сервер не отвечает</string>
     <string name="group_need_servers">Сначала добавьте хотя бы два сервера.</string>
     <string name="group_fail_closed">Серверы проверяются каждые несколько минут через адрес проверки IP, трафик идёт через рабочий. Сразу после запуска и когда ни один не отвечает, трафик останавливается: в обход группы ничего не идёт.</string>
-    <string name="group_use">Использовать группу</string>
     <string name="group_saved">Группа сохранена</string>
     <string name="group_delete_q">Удалить группу %1$s?</string>
     <string name="group_used_in">Используется в: %1$s. Чтобы удалить, уберите её из этих цепочек.</string>
@@ -138,6 +137,9 @@
     <string name="vpn_apps_system">Показывать системные</string>
     <string name="vpn_apps_count">Выбрано: %1$d</string>
     <string name="selector_title">Выберите, через что подключаться</string>
+    <string name="tab_servers">Серверы</string>
+    <string name="make_current">Сделать текущим</string>
+    <string name="now_current">Теперь используется %1$s</string>
     <string name="selector_chains">Цепочки</string>
     <string name="selector_servers">Отдельные серверы</string>
     <string name="selector_no_servers">Серверов пока нет.</string>
@@ -185,7 +187,6 @@
     <string name="ping_untested">— мс</string>
     <string name="ping_failed">ошибка</string>
     <string name="more_actions">Другие действия</string>
-    <string name="chain_switch">Сменить</string>
     <string name="chain_edit">Изменить</string>
     <string name="chain_phone">Этот телефон</string>
     <string name="chain_internet">Интернет</string>
@@ -199,7 +200,6 @@
     <string name="chain_move_up">Выше</string>
     <string name="chain_move_down">Ниже</string>
     <string name="chain_remove_hop">Убрать звено</string>
-    <string name="chain_use">Использовать</string>
     <string name="chain_saved">Цепочка сохранена</string>
     <string name="chain_delete_q">Удалить цепочку %1$s?</string>
     <string name="hop_of">звено %1$d из %2$d</string>

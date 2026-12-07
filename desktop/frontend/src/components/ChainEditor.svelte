@@ -67,16 +67,16 @@
     picking = false;
   }
 
-  async function save(use: boolean) {
+  async function save() {
     const c: engine.Chain = { id, name, hops: $state.snapshot(hops) as engine.ChainHop[] };
     const newID = await store.act(() => Core.SaveChain(c), t("chain_saved"));
     if (!newID) return;
-    if (use || !id) await store.act(() => Core.SetActiveChain(newID)); // a chain just built is the one wanted
+    // The first thing set up becomes current; otherwise switching stays a deliberate "Make current" (Servers menu).
+    if (!id && !st?.chain_id && !st?.server_id && !st?.group_id) await store.act(() => Core.SetActiveChain(newID));
     onsaved(newID);
   }
 
   const hasAmnezia = $derived(hops.some((h) => h.kind === "amnezia"));
-  const isActive = $derived(!!saved && saved.active && !st?.server_id);
 </script>
 
 <div class="ce">
@@ -153,8 +153,7 @@
   <div class="row">
     {#if !id}<button class="btn flat" onclick={oncancel}>{t("cancel")}</button>{/if}
     <span class="grow"></span>
-    {#if id && !isActive}<button class="btn" disabled={!!error || !hops.length} onclick={() => save(true)}>{t("chain_use")}</button>{/if}
-    <button class="btn p" disabled={!!error || !hops.length} onclick={() => save(false)}>{t("save")}</button>
+    <button class="btn p" disabled={!!error || !hops.length} onclick={save}>{t("save")}</button>
   </div>
 </div>
 

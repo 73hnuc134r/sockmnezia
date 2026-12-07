@@ -115,9 +115,9 @@ private const val TestConcurrency = 4
 private const val TestUiTimeoutMs = 25_000L
 
 /**
- * Screen: what the proxy connects through. Saved chains and, in a separate list grouped by host, single
- * servers, plus creating a chain, adding a server or importing links. Tapping a row selects it and goes back.
- * The ping pill shows the last Test (kept by the core) and runs one when tapped; swiping a row right tests it,
+ * The Servers tab: saved chains, groups and, grouped by host, single servers, plus creating a chain, adding a
+ * server or importing links. Tapping a row does nothing: what the proxy uses changes only through "Make current"
+ * in the row's ⋮ menu, so a stray tap while scrolling never switches servers. The ping pill shows the last Test (kept by the core) and runs one when tapped; swiping a row right tests it,
  * left deletes it (after a confirmation). Tests run in a temporary instance and never touch the running proxy.
  */
 /**
@@ -128,7 +128,6 @@ private const val TestUiTimeoutMs = 25_000L
 @Composable
 fun SelectScreen(nav: NavController, pickHop: String? = null) {
     val picking = pickHop != null
-    val onDone: () -> Unit = { nav.popBackStack() }
     fun pick(v: String) {
         nav.previousBackStackEntry?.savedStateHandle?.set(PickedHop, v)
         nav.popBackStack()
@@ -194,6 +193,10 @@ fun SelectScreen(nav: NavController, pickHop: String? = null) {
             .map { t -> async { sem.withPermit { t() } } }.awaitAll()
         testingAll = false
     }
+    val res = androidx.compose.ui.platform.LocalResources.current
+    fun makeCurrent(name: String, block: suspend () -> Unit) =
+        scope.act(ctx, snackbar, ok = res.getString(R.string.now_current, name)) { block() }
+    val labelCurrent = stringResource(R.string.make_current)
     val labelTest = stringResource(R.string.test)
     val labelEdit = stringResource(R.string.chain_edit)
     val labelShare = stringResource(R.string.share)
@@ -235,14 +238,12 @@ fun SelectScreen(nav: NavController, pickHop: String? = null) {
                             SwipeRow(groupShape(i, shownChains.size), onTest = { testChain(c) }, onDelete = { deleteChain = c }) {
                                 ListRow(
                                     i, shownChains.size, selected = c.active, title = c.name,
-                                    onClick = {
-                                        scope.act(ctx, snackbar) { Core.setActiveChain(c.id) }
-                                        onDone()
-                                    },
-                                    menu = listOf(
+                                    onClick = null,
+                                    menu = listOfNotNull(
+                                        if (!c.active && c.error == null) MenuAction(labelCurrent) { makeCurrent(c.name) { Core.setActiveChain(c.id) } } else null,
                                         MenuAction(labelTest) { testChain(c) },
-                                        MenuAction(labelEdit) { nav.navigate(Routes.chain(c.id)) },
                                         MenuAction(labelShare) { shareChain = c },
+                                        MenuAction(labelEdit) { nav.navigate(Routes.chain(c.id)) },
                                         MenuAction(labelDelete) { deleteChain = c },
                                     ),
                                     details = { ChainPath(c, hostCountryOf, onPrimary = c.active, modifier = it) },
@@ -267,18 +268,12 @@ fun SelectScreen(nav: NavController, pickHop: String? = null) {
                             SwipeRow(groupShape(i, groups.size), onTest = { testGroup(g) }, onDelete = { deleteGroup = g }) {
                                 ListRow(
                                     i, groups.size, selected = selected, title = g.name,
-                                    onClick = {
-                                        if (picking) {
-                                            pick("group:${g.id}")
-                                        } else {
-                                            scope.act(ctx, snackbar) { Core.setActiveGroup(g.id) }
-                                            onDone()
-                                        }
-                                    },
-                                    menu = listOf(
+                                    onClick = if (picking) ({ pick("group:${g.id}") }) else null,
+                                    menu = listOfNotNull(
+                                        if (!picking && !g.active) MenuAction(labelCurrent) { makeCurrent(g.name) { Core.setActiveGroup(g.id) } } else null,
                                         MenuAction(labelTest) { testGroup(g) },
-                                        MenuAction(labelEdit) { nav.navigate(Routes.group(g.id)) },
                                         MenuAction(labelShare) { shareGroup = g },
+                                        MenuAction(labelEdit) { nav.navigate(Routes.group(g.id)) },
                                         MenuAction(labelDelete) { deleteGroup = g },
                                     ),
                                     details = { m ->
@@ -315,18 +310,12 @@ fun SelectScreen(nav: NavController, pickHop: String? = null) {
                         SwipeRow(groupShape(i, rows.size), onTest = { testServer(sv) }, onDelete = { deleteServer = sv }) {
                             ListRow(
                                 i, rows.size, selected = selected, title = sv.name,
-                                onClick = {
-                                    if (picking) {
-                                        pick("server:${sv.id}")
-                                    } else {
-                                        scope.act(ctx, snackbar) { Core.setActiveServer(sv.id) }
-                                        onDone()
-                                    }
-                                },
-                                menu = listOf(
+                                onClick = if (picking) ({ pick("server:${sv.id}") }) else null,
+                                menu = listOfNotNull(
+                                    if (!picking && !sv.active) MenuAction(labelCurrent) { makeCurrent(sv.name) { Core.setActiveServer(sv.id) } } else null,
                                     MenuAction(labelTest) { testServer(sv) },
-                                    MenuAction(labelEdit) { nav.navigate(Routes.server(sv.id)) },
                                     MenuAction(labelShare) { shareServer = sv },
+                                    MenuAction(labelEdit) { nav.navigate(Routes.server(sv.id)) },
                                     MenuAction(labelDelete) { deleteServer = sv },
                                 ),
                                 details = { ServerTags(sv.protocol, sv.security, sv.network, sv.port, it, onPrimary = selected) },
@@ -434,7 +423,8 @@ private fun ListRow(
     count: Int,
     selected: Boolean,
     title: String,
-    onClick: () -> Unit,
+    /** Only the hop picker picks by tapping; in the Servers tab a row has no tap action. */
+    onClick: (() -> Unit)?,
     menu: List<MenuAction>,
     details: @Composable (Modifier) -> Unit,
     pill: @Composable () -> Unit,
