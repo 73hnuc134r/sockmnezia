@@ -1,17 +1,21 @@
 package tun
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"net"
+	"net/netip"
 	"os"
 	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
+	"time"
 
 	"golang.org/x/sys/unix"
 )
@@ -204,7 +208,7 @@ func RunService(version string, args []string) error {
 		l.Close()
 		return err
 	}
-	s := &Service{Version: version, StateDir: sdir}
+	s := &Service{Version: version, StateDir: sdir, resolve: resolveOutside}
 	if err := s.Load(); err != nil {
 		fmt.Fprintln(os.Stderr, "TUN service: last config:", err) // the kill switch still blocks
 	}
@@ -260,6 +264,96 @@ table inet %[1]s {
 		return fmt.Errorf("nft: %v: %s", err, strings.TrimSpace(string(out)))
 	}
 	return nil
+}
+
+// resolveOutside looks up names while no tun is up (D55), asking the system's upstream DNS servers directly
+// with marked sockets, so neither the kill switch nor systemd-resolved (pointed at the tun while it runs)
+// stands in the way. IPv4 answers are kept when there are any, otherwise IPv6.
+func resolveOutside(hosts []string) map[string][]netip.Addr {
+	servers := upstreamDNS()
+	if len(servers) == 0 {
+		return nil
+	}
+	r := &net.Resolver{PreferGo: true, Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
+		d := net.Dialer{Timeout: 2 * time.Second, Control: markSocket}
+		var err error
+		for _, srv := range servers {
+			var c net.Conn
+			if c, err = d.DialContext(ctx, network, net.JoinHostPort(srv.String(), "53")); err == nil {
+				return c, nil
+			}
+		}
+		return nil, err
+	}}
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	out := map[string][]netip.Addr{}
+	for _, h := range hosts {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
+			defer cancel()
+			addrs, err := r.LookupNetIP(ctx, "ip", h)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, "TUN service: lookup of a server name failed:", err)
+				return
+			}
+			var v4, v6 []netip.Addr
+			for _, a := range addrs {
+				if a = a.Unmap(); a.Is4() {
+					v4 = append(v4, a)
+				} else {
+					v6 = append(v6, a)
+				}
+			}
+			if len(v4) == 0 {
+				v4 = v6
+			}
+			if len(v4) > 0 {
+				mu.Lock()
+				out[h] = v4
+				mu.Unlock()
+			}
+		}()
+	}
+	wg.Wait()
+	return out
+}
+
+// upstreamDNS: the DNS servers the system uses (systemd-resolved's upstream list when it runs, else
+// /etc/resolv.conf), without loopback stubs.
+func upstreamDNS() []netip.Addr {
+	for _, f := range []string{"/run/systemd/resolve/resolv.conf", "/etc/resolv.conf"} {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			continue
+		}
+		var l []netip.Addr
+		for _, line := range strings.Split(string(b), "\n") {
+			fs := strings.Fields(line)
+			if len(fs) < 2 || fs[0] != "nameserver" {
+				continue
+			}
+			a, err := netip.ParseAddr(strings.SplitN(fs[1], "%", 2)[0])
+			if err != nil || a.IsLoopback() || a.IsUnspecified() {
+				continue
+			}
+			l = append(l, a.Unmap())
+		}
+		if len(l) > 0 {
+			return l
+		}
+	}
+	return nil
+}
+
+func markSocket(_, _ string, c syscall.RawConn) error {
+	var serr error
+	if err := c.Control(func(fd uintptr) { serr = unix.SetsockoptInt(int(fd), unix.SOL_SOCKET, unix.SO_MARK, Mark) }); err != nil {
+		return err
+	}
+	return serr
 }
 
 func killSwitchOff() {

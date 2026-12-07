@@ -654,3 +654,27 @@ scrolling sideways; Check and Delete are in the ⋮ menu.
 Desktop: closing the window hides it to the tray by default everywhere (it was Windows only, because not every
 Linux desktop shows tray icons). Prefs gained a `version`; version 1 turns it on once for existing Linux and macOS
 prefs files, and a later choice in Settings sticks.
+
+## D55 · Linux TUN: server names pinned outside the tunnel; half routes (2026-12-07)
+
+On Linux every lookup the system makes goes into the tun while TUN mode runs (systemd-resolved is pointed at it;
+without resolved the routes send the resolver's packets there). Xray's own lookup of the first server's name went
+the same way: into the tunnel it was trying to build (or, sent around it, dropped by the kill switch). A chain whose
+first server is given by name never connected, and the fail-closed TUN cut the machine off. Reproduced in network
+namespaces: the same server worked by IP and failed by name.
+
+Fix: the TUN service, after closing the old instance (no tun up), resolves the names of the outbounds Xray dials
+directly (`xrayconf.DirectServerHosts`: proxy outbounds without dialerProxy, so first hops and first-hop group
+members) by asking the system's upstream DNS servers itself (resolved's upstream list or /etc/resolv.conf) over
+marked sockets, which the kill switch lets out. The answers are pinned with `xrayconf.PinHosts`: a static hosts
+entry in Xray's DNS module plus `sockopt.domainStrategy` UseIPv4/UseIPv6 on those outbounds only, so TLS still
+sees the name. Later hops stay resolved by the server before them, as without TUN (no local lookup of their
+names). The last answers are kept in the service state and used when a lookup fails (boot before the network).
+The name is looked up in the clear, as it is in proxy mode when Xray dials the first server. Windows is
+unchanged (its resolver asks every adapter, so the loop doesn't happen there).
+
+The tun's routes on Linux are 0.0.0.0/1 + 128.0.0.0/1 (and ::/1 + 8000::/1) instead of default routes: Xray adds
+them with metric 1, which lost to a physical default route with metric 0 (static or ifupdown setups); traffic then
+went around the tun and the kill switch dropped it. More specific routes win whatever the metric. Xray still finds
+the physical interface for its own sockets from the real default route.
+

@@ -26,10 +26,6 @@ func systemTUN() xrayconf.SystemTUN {
 		Gateway: []string{"172.19.0.1/30", "fdfe:dcba:9876::1/126"},
 		Routes:  []string{"0.0.0.0/0", "::/0"},
 	}
-	// Tests: route only these prefixes (e.g. a documentation range) instead of everything.
-	if r := os.Getenv("SOCKMNEZIA_TUN_ROUTES"); r != "" {
-		s.Routes = strings.Split(r, ",")
-	}
 	switch runtime.GOOS {
 	case "windows":
 		// The adapter's DNS server, answered by Xray over DoH. WFP lets nothing but Xray leave outside the
@@ -37,6 +33,10 @@ func systemTUN() xrayconf.SystemTUN {
 		s.DNS = []string{"172.19.0.2"}
 		s.WFP = []string{"allexceptlan", "misconfigtun"}
 	case "linux":
+		// Two halves instead of a default route: more specific than any default route, so they win whatever
+		// metric the physical default route has (a metric 0 route would otherwise beat the tun's, and the kill
+		// switch would drop everything that went around it, D55).
+		s.Routes = []string{"0.0.0.0/1", "128.0.0.0/1", "::/1", "8000::/1"}
 		// systemd-resolved is pointed at the tun when it manages DNS; otherwise DNS stays with the system.
 		s.DNSToGateway = resolvedActive()
 		s.Mark = tun.Mark // the kill switch lets only Xray's marked sockets out
@@ -45,6 +45,10 @@ func systemTUN() xrayconf.SystemTUN {
 			s.Gateway = s.Gateway[:1]
 			s.Routes = slices.DeleteFunc(s.Routes, func(r string) bool { return strings.Contains(r, ":") })
 		}
+	}
+	// Tests: route only these prefixes (e.g. a documentation range) instead of everything.
+	if r := os.Getenv("SOCKMNEZIA_TUN_ROUTES"); r != "" {
+		s.Routes = strings.Split(r, ",")
 	}
 	return s
 }

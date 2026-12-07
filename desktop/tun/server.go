@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"sync"
@@ -26,6 +27,9 @@ type saved struct {
 	Config string `json:"config"`
 	GeoDir string `json:"geo"`
 	Active bool   `json:"active"`
+	// Pins are the last addresses found for the names of the servers Xray dials directly (D55): used when a
+	// lookup fails, e.g. at boot before the network is up.
+	Pins map[string][]netip.Addr `json:"pins,omitempty"`
 }
 
 // Service is the system service side.
@@ -34,6 +38,9 @@ type Service struct {
 	StateDir string // administrators/root only
 	// start runs a config; runner.Start by default.
 	start func(cfg []byte) (running, error)
+	// resolve looks up server names outside the tun (Linux, D55): called with no tun up, it returns what it
+	// found (names it couldn't resolve are left out). Nil: names are not pinned (Windows resolves them itself).
+	resolve func(hosts []string) map[string][]netip.Addr
 
 	mu    sync.Mutex
 	inst  running
@@ -65,7 +72,10 @@ func (s *Service) Load() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.state = st
-	return s.applyLocked()
+	if err := s.applyLocked(); err != nil {
+		return err
+	}
+	return s.saveLocked() // fresh pins
 }
 
 // applyLocked runs the saved state: its config when active, otherwise the config with everything blocked.
@@ -84,12 +94,41 @@ func (s *Service) applyLocked() error {
 	if err := checkConfig(cfg); err != nil {
 		return err
 	}
+	if s.state.Active {
+		var err error
+		if cfg, err = s.pinLocked(cfg); err != nil {
+			return err
+		}
+	}
 	inst, err := s.run(cfg, s.state.GeoDir)
 	if err != nil {
 		return err
 	}
 	s.inst = inst
 	return nil
+}
+
+// pinLocked resolves the names of the servers Xray dials directly while no tun is up (the old instance is
+// closed) and pins the answers in cfg, falling back to the last answers; see xrayconf.PinHosts.
+func (s *Service) pinLocked(cfg []byte) ([]byte, error) {
+	if s.resolve == nil {
+		return cfg, nil
+	}
+	hosts, err := xrayconf.DirectServerHosts(cfg)
+	if err != nil || len(hosts) == 0 {
+		return cfg, err
+	}
+	found := s.resolve(hosts)
+	pins := map[string][]netip.Addr{}
+	for _, h := range hosts {
+		if a := found[h]; len(a) > 0 {
+			pins[h] = a
+		} else if a := s.state.Pins[h]; len(a) > 0 {
+			pins[h] = a
+		}
+	}
+	s.state.Pins = pins
+	return xrayconf.PinHosts(cfg, pins)
 }
 
 func (s *Service) saveLocked() error {
@@ -179,7 +218,7 @@ func (s *Service) startConfig(cfg []byte, geoDir string) error {
 		return nil
 	}
 	prev := s.state
-	s.state = saved{Config: string(cfg), GeoDir: geoDir, Active: true}
+	s.state = saved{Config: string(cfg), GeoDir: geoDir, Active: true, Pins: prev.Pins}
 	if err := s.applyLocked(); err != nil {
 		s.state = prev
 		s.applyLocked() // back to what ran (or blocked) before

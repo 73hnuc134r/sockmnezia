@@ -4,6 +4,15 @@ Each `## <version>` section becomes the GitHub release notes for the `desktop-v<
 (`tool/changelog.sh <version> desktop`). The Android app has its own changelog (`CHANGELOG.md`). Write for people
 using the app.
 
+## 0.1.20
+
+- Linux TUN mode: servers given by a domain name connect again. The name was looked up through the tunnel that
+  wasn't up yet, so nothing connected and the whole machine was cut off; the TUN service now looks it up outside
+  the tunnel (and remembers the answer for when the network isn't up yet, e.g. at boot).
+- Linux TUN mode: works whatever priority the system gives its own default route (on some systems traffic went
+  around the tunnel and was blocked).
+- The note shown while switching modes no longer says "Windows" on Linux.
+
 ## 0.1.19
 
 - Closing the window keeps sockmnezia running in the tray by default, on Linux too (you can turn it off in

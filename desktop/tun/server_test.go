@@ -3,6 +3,7 @@ package tun
 import (
 	"encoding/json"
 	"net"
+	"net/netip"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -125,5 +126,43 @@ func TestService(t *testing.T) {
 	s3 := &Service{Version: "1.0", StateDir: dir, start: r3.start}
 	if err := s3.Load(); err != nil || len(r3.cfgs) != 1 || blocks(r3.cfgs[0]) {
 		t.Fatal("not resumed running")
+	}
+}
+
+// D55: the names of the servers Xray dials directly are resolved outside the tun and pinned; when a lookup
+// fails (e.g. at boot, before the network is up), the last answers are used.
+func TestServicePinsServerNames(t *testing.T) {
+	dir := t.TempDir()
+	r := &runs{}
+	answers := map[string][]netip.Addr{"a.example.com": {netip.MustParseAddr("203.0.113.7")}}
+	var asked []string
+	s := &Service{Version: "1.0", StateDir: dir, start: r.start, resolve: func(h []string) map[string][]netip.Addr {
+		asked = append(asked, h...)
+		return answers
+	}}
+	if err := s.startConfig(tunConfig(t), ""); err != nil {
+		t.Fatal(err)
+	}
+	pinned := func(cfg []byte) bool {
+		return strings.Contains(string(cfg), `"full:a.example.com":["203.0.113.7"]`) && strings.Contains(string(cfg), `"domainStrategy":"UseIPv4"`)
+	}
+	if len(asked) != 1 || asked[0] != "a.example.com" || !pinned(r.cfgs[0]) {
+		t.Fatalf("asked %v, config pinned: %v", asked, pinned(r.cfgs[0]))
+	}
+	s.block()
+	if strings.Contains(string(r.cfgs[len(r.cfgs)-1]), "full:a.example.com") {
+		t.Error("the blocking config was pinned (it connects nowhere)")
+	}
+
+	// After a restart with no answers, the saved ones are used.
+	answers = nil
+	r2 := &runs{}
+	s2 := &Service{Version: "1.0", StateDir: dir, start: r2.start, resolve: func([]string) map[string][]netip.Addr { return nil }}
+	s2.Load()
+	if err := s2.startConfig(tunConfig(t), "/x"); err != nil {
+		t.Fatal(err)
+	}
+	if !pinned(r2.cfgs[len(r2.cfgs)-1]) {
+		t.Error("the last answers were not used when the lookup failed")
 	}
 }

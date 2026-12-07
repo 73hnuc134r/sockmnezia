@@ -356,7 +356,7 @@ D = {
  "d_update_downloading": ("Downloading %1$s", "Загрузка %1$s"), "d_update_installing": ("Installing…", "Установка…"),
  "d_update_restarting": ("Updated: sockmnezia restarts in a moment", "Обновлено: sockmnezia сейчас перезапустится"),
  "d_start_hint": ("Press Start to connect through the chain", "Нажмите «Запустить», чтобы подключиться через цепочку"),
- "d_mode_waiting": ("Switching… Windows may ask for administrator rights; the prompt can be behind this window.", "Переключение… Windows может запросить права администратора; окно запроса может быть за этим окном."),
+ "d_mode_waiting": ("Switching… The system may ask for an administrator password; the prompt can be behind this window.", "Переключение… Система может запросить пароль администратора; окно запроса может быть за этим окном."),
  "d_click_to_test": ("click to test", "нажмите, чтобы проверить"),
  "d_applies_now": ("Changes apply as you make them (text fields when you leave them or press Enter).", "Изменения применяются сразу (текстовые поля — когда вы уходите из них или нажимаете Enter)."),
  "d_nav_servers_short": ("Servers", "Серверы"),
