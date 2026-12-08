@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net"
 	"net/netip"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -164,5 +165,25 @@ func TestServicePinsServerNames(t *testing.T) {
 	}
 	if !pinned(r2.cfgs[len(r2.cfgs)-1]) {
 		t.Error("the last answers were not used when the lookup failed")
+	}
+}
+
+// D56: new geo files (the app updated them) restart the instance even when the config is the same, since
+// Xray reads them only when it starts.
+func TestServiceReloadsGeoFiles(t *testing.T) {
+	r := &runs{}
+	s := &Service{Version: "1.0", StateDir: t.TempDir(), start: r.start}
+	geo := t.TempDir()
+	os.WriteFile(filepath.Join(geo, "geosite.dat"), []byte("old"), 0o600)
+	cfg := tunConfig(t)
+	s.startConfig(cfg, geo)
+	s.startConfig(cfg, geo)
+	if len(r.cfgs) != 1 {
+		t.Fatalf("same config and files restarted: %d runs", len(r.cfgs))
+	}
+	os.WriteFile(filepath.Join(geo, "geosite.dat"), []byte("newer files"), 0o600)
+	s.startConfig(cfg, geo)
+	if len(r.cfgs) != 2 {
+		t.Fatal("new geo files were not loaded")
 	}
 }

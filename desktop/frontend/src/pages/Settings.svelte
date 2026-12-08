@@ -4,6 +4,7 @@
   import { t } from "../lib/i18n";
   import Amnezia from "./settings/Amnezia.svelte";
   import Proxy from "./settings/Proxy.svelte";
+  import Dns from "./settings/Dns.svelte";
   import App from "./settings/App.svelte";
   import About from "./settings/About.svelte";
   import Updates from "./settings/Updates.svelte";
@@ -31,7 +32,7 @@
   </div>
   {#if settings}
     {#key settings}
-      {#if tab === "proxy"}<Proxy {settings} />
+      {#if tab === "proxy"}<Proxy {settings} /><Dns {settings} />
       {:else if tab === "amnezia"}<Amnezia />
       {:else if tab === "app"}<App {settings} /><Updates />
       {:else}<About />{/if}

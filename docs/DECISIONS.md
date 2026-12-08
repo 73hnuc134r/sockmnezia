@@ -678,3 +678,35 @@ them with metric 1, which lost to a physical default route with metric 0 (static
 went around the tun and the kill switch dropped it. More specific routes win whatever the metric. Xray still finds
 the physical interface for its own sockets from the real default route.
 
+
+## D56 · TUN mode: direct names looked up directly, IPv4 answers, geo reload (2026-12-08)
+
+In TUN mode (desktop) Xray's DNS module answers every lookup, by DoH through the chain. So a site the rules send
+directly got the address the exit's resolver chose for the exit's location: a far CDN node, or one outside the
+country, which then missed `geoip:` direct rules and went through the proxy instead.
+
+Now the domains of enabled, unlocked rules whose outbound is `direct` are given to separate DoH servers
+(`dns.servers` objects with `domains` and `skipFallback: true`; without skipFallback Xray asks them for every name
+as a fallback, which would leak every lookup). The DNS module gets `tag: dns-module`, and the rule `vpn-dns-direct`
+(right after the DNS rule, before the locked rules) sends the module's own connections to those servers' IP
+addresses through `direct`. The servers must be https:// with an IP literal, so no lookup is needed to reach them.
+The audit accepts only this shape: objects with exactly address/domains/skipFallback=true, at least one plain
+(tunnelled) server, the tag only with that rule, and the rule only for the module's tag to the listed IPs. `hosts`
+in `dns` is refused here (it is only added after the audit, by pinning, D55).
+
+Defaults: tunnelled lookups as before; direct lookups at Yandex DNS (77.88.8.8, 77.88.8.1: the people this app is
+for mostly send local sites direct, and these give local answers; their certificate names the IPs). Both lists are
+settings (`vpn.doh`, `vpn.direct_doh`), and direct lookups can be turned off (`vpn.direct_dns_off`), which sends
+every lookup through the tunnel as before. The provider sees the direct names only; that is the trade-off, shown
+in the settings.
+
+Answers are IPv4 only (`queryStrategy: UseIPv4`) unless `vpn.ipv6` is on: an AAAA answer made apps try IPv6
+first, and a chain without IPv6 fails it (Happy Eyeballs hides that in some apps, not all).
+
+The TUN service skipped the restart when the config was unchanged, so new geo files (fetched by the app) were not
+loaded. It now also compares names, sizes and times of the geo files.
+
+Limits: domain rules in TUN mode still depend on sniffing (TLS SNI, HTTP Host, QUIC): connections with ECH or to a
+bare IP are matched by IP only. A direct rule listed after a proxy rule for the same name still gets the direct
+lookup (it has the name); its traffic follows rule order as before. Android's VPN mode is unchanged (it has its
+own DNS settings).

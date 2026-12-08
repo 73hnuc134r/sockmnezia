@@ -116,6 +116,9 @@ const (
 	// OS proxy settings cannot carry credentials. Only while the system-proxy mode is on; never on a LAN address.
 	TagSysProxyIn = "sysproxy-in"
 	TagDNSOut     = "dns-out" // VPN mode with DNS-over-HTTPS: answers DNS queries arriving on the tun
+	// TagDNSModule is the DNS module's own requests in routing (split DNS, D56): the rule RuleDNSDirect sends
+	// those to the direct DNS servers out directly; the rest take the chain as before.
+	TagDNSModule = "dns-module"
 )
 
 // Inbound is the local proxy.
@@ -136,6 +139,12 @@ type VPN struct {
 	// module over these DNS-over-HTTPS URLs (IP literals, so no bootstrap lookup), sent through the chain.
 	// Empty: DNS packets are ordinary traffic and go through the chain like everything else.
 	DoH []string
+	// DirectDoH (split DNS, D56): DNS-over-HTTPS servers (IP literals) for the names of the routing rules that
+	// go direct, reached directly instead of through the chain, so those sites get the addresses meant for
+	// where this machine is (and geoip rules see those). Needs DoH. Empty: every name through the chain.
+	DirectDoH []string
+	// IPv4Only: the DNS module answers only with IPv4 addresses (when the chain may not carry IPv6).
+	IPv4Only bool
 	// System, on the desktop (TUN mode, D40), has Xray create the interface, its address and the system
 	// routes itself; nil on Android, where the VpnService does that and hands over a file descriptor.
 	System *SystemTUN
@@ -708,7 +717,29 @@ func Build(s Spec) ([]byte, error) {
 				}
 				servers = append(servers, u)
 			}
-			dnsCfg = map[string]any{"servers": servers, "queryStrategy": "UseIP"}
+			var directIPs []any
+			if domains := directDomains(s.Routing); len(v.DirectDoH) > 0 && len(domains) > 0 {
+				var split []any
+				for _, u := range v.DirectDoH {
+					ip, err := dohIP(u)
+					if err != nil {
+						return nil, ferr("vpn", "direct %v", err)
+					}
+					// skipFallback: asked only for these names, never as a fallback for the others.
+					split = append(split, map[string]any{"address": u, "domains": domains, "skipFallback": true})
+					directIPs = append(directIPs, ip.String())
+				}
+				servers = append(split, servers...)
+			}
+			qs := "UseIP"
+			if v.IPv4Only {
+				qs = "UseIPv4"
+			}
+			dnsCfg = map[string]any{"servers": servers, "queryStrategy": qs}
+			if len(directIPs) > 0 {
+				dnsCfg["tag"] = TagDNSModule
+				rules = append([]map[string]any{directDNSRule(directIPs)}, rules...)
+			}
 			outs = append(outs, map[string]any{"tag": TagDNSOut, "protocol": "dns"})
 			// First, even before the locked rules: DNS from the tun goes to Xray's DNS module, which resolves over
 			// DoH through the chain (the module's own requests use the default outbound, the chain head). The
@@ -953,12 +984,45 @@ func Audit(cfg []byte) error {
 				return errors.New(`top-level "dns" outside VPN mode`)
 			}
 			d, _ := v.(map[string]any)
+			for dk, dv := range d {
+				switch dk {
+				case "servers":
+				case "queryStrategy":
+					if dv != "UseIP" && dv != "UseIPv4" {
+						return fmt.Errorf("dns queryStrategy %v is not allowed", dv)
+					}
+				case "tag":
+					if dv != TagDNSModule {
+						return fmt.Errorf("dns tag %v is not allowed", dv)
+					}
+				default:
+					return fmt.Errorf("dns setting %q is not allowed", dk)
+				}
+			}
 			srv, _ := d["servers"].([]any)
 			if len(srv) == 0 {
 				return errors.New("dns without servers would use the local resolver")
 			}
+			fallback := 0
 			for _, x := range srv {
-				u, _ := x.(string)
+				u, ok := x.(string)
+				if m, isObj := x.(map[string]any); isObj {
+					// A split DNS server (D56): only for the listed names, never a fallback for the others.
+					for mk := range m {
+						if mk != "address" && mk != "domains" && mk != "skipFallback" {
+							return fmt.Errorf("dns server setting %q is not allowed", mk)
+						}
+					}
+					if dl, _ := m["domains"].([]any); len(dl) == 0 || m["skipFallback"] != true {
+						return errors.New("a dns server with its own names must list them and skip the fallback")
+					}
+					u, ok = m["address"].(string)
+				} else {
+					fallback++
+				}
+				if !ok {
+					return fmt.Errorf("dns server %v is not DNS-over-HTTPS", x)
+				}
 				pu, err := url.Parse(u)
 				if err != nil || pu.Scheme != "https" {
 					return fmt.Errorf("dns server %v is not DNS-over-HTTPS", x)
@@ -966,6 +1030,9 @@ func Audit(cfg []byte) error {
 				if _, err := netip.ParseAddr(pu.Hostname()); err != nil {
 					return fmt.Errorf("dns server %v needs a bootstrap lookup", x)
 				}
+			}
+			if fallback == 0 {
+				return errors.New("dns needs a server for the names no split server lists")
 			}
 		default:
 			return fmt.Errorf("top-level %q is not allowed", k)
@@ -1022,6 +1089,14 @@ func Audit(cfg []byte) error {
 			return errors.New("DNS rule outside VPN mode with DNS-over-HTTPS")
 		}
 		rules = rules[1:]
+		// Then maybe the split DNS rule (D56): only the DNS module's own requests, only to its split servers,
+		// only out directly.
+		if len(rules) > 0 && isDirectDNSRule(rules[0]) {
+			if err := auditDirectDNSRule(rules[0], c["dns"]); err != nil {
+				return err
+			}
+			rules = rules[1:]
+		}
 	}
 	if len(rules) < len(routing.Locked()) {
 		return errors.New("locked rules missing")
@@ -1116,8 +1191,82 @@ func HasTun(cfg []byte) bool {
 // RuleDNS tags the rule that sends DNS from the tun to the DNS module (VPN mode with DNS-over-HTTPS).
 const RuleDNS = "vpn-dns"
 
+// RuleDNSDirect tags the rule that sends the DNS module's requests to the direct DNS servers out directly.
+const RuleDNSDirect = "vpn-dns-direct"
+
+func directDNSRule(ips []any) map[string]any {
+	return map[string]any{"type": "field", "ruleTag": RuleDNSDirect, "inboundTag": []any{TagDNSModule}, "ip": ips, "outboundTag": TagDirect}
+}
+
+// dohIP is the IP address of a DNS-over-HTTPS URL (https, IP literal: no bootstrap lookup).
+func dohIP(u string) (netip.Addr, error) {
+	pu, err := url.Parse(u)
+	if err != nil || pu.Scheme != "https" {
+		return netip.Addr{}, fmt.Errorf("DNS-over-HTTPS server %q must be an https:// URL", u)
+	}
+	a, err := netip.ParseAddr(pu.Hostname())
+	if err != nil {
+		return netip.Addr{}, fmt.Errorf("DNS-over-HTTPS server %q must use an IP address", u)
+	}
+	return a, nil
+}
+
+// directDomains: the domains of the enabled rules that go direct (negated entries left out), for split DNS.
+func directDomains(rs routing.Settings) []any {
+	seen := map[string]bool{}
+	var out []any
+	for _, r := range rs.Rules {
+		if !r.IsEnabled() || r.Locked || r.OutboundTag != routing.OutDirect {
+			continue
+		}
+		for _, d := range r.Domain {
+			if d = strings.TrimSpace(d); d != "" && !strings.HasPrefix(d, "!") && !seen[d] {
+				seen[d] = true
+				out = append(out, d)
+			}
+		}
+	}
+	return out
+}
+
+// isDirectDNSRule: r is a direct DNS rule (directDNSRule, any IP addresses).
+func isDirectDNSRule(r any) bool {
+	m, _ := r.(map[string]any)
+	return m != nil && m["ruleTag"] == RuleDNSDirect
+}
+
 func dnsRule() map[string]any {
 	return map[string]any{"type": "field", "ruleTag": RuleDNS, "inboundTag": []any{TagTunIn}, "network": "udp", "port": "53", "outboundTag": TagDNSOut}
+}
+
+// auditDirectDNSRule: the rule is exactly directDNSRule for the addresses of the split servers in dns.
+func auditDirectDNSRule(r any, dns any) error {
+	split := map[string]bool{}
+	d, _ := dns.(map[string]any)
+	for _, x := range anyList(d["servers"]) {
+		if m, ok := x.(map[string]any); ok {
+			u, _ := m["address"].(string)
+			if a, err := dohIP(u); err == nil {
+				split[a.String()] = true
+			}
+		}
+	}
+	if d["tag"] != TagDNSModule || len(split) == 0 {
+		return errors.New("split DNS rule without split DNS servers")
+	}
+	m, _ := r.(map[string]any)
+	ips := anyList(m["ip"])
+	for _, x := range ips {
+		if s, _ := x.(string); !split[s] {
+			return fmt.Errorf("split DNS rule to %v, not a split DNS server", x)
+		}
+	}
+	a, _ := json.Marshal(m)
+	b, _ := json.Marshal(directDNSRule(ips))
+	if len(ips) == 0 || string(a) != string(b) {
+		return errors.New("split DNS rule is not the expected one")
+	}
+	return nil
 }
 
 // isDNSRule reports whether r is exactly dnsRule (after a JSON round trip).
@@ -1142,6 +1291,9 @@ func BlockAll(cfg []byte) ([]byte, error) {
 	rules, _ := rt["rules"].([]any)
 	if len(rules) > 0 && isDNSRule(rules[0]) {
 		rules = rules[1:] // the DNS module is removed below
+		if len(rules) > 0 && isDirectDNSRule(rules[0]) {
+			rules = rules[1:]
+		}
 	}
 	n := len(routing.Locked())
 	if len(rules) < n {

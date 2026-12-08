@@ -94,6 +94,9 @@ func (c *Core) Settings() engine.Settings { return c.e.GetSettings() }
 
 func (c *Core) SetSettings(s engine.Settings) error { return c.touch(c.e.SetSettings(s)) }
 
+// DNSDefaults: the lookup servers TUN mode uses when none are set (shown as placeholders).
+func (c *Core) DNSDefaults() engine.DNSDefaults { return engine.DefaultDNS() }
+
 func (c *Core) RandomPort(avoid int) int { return engine.RandomPort("127.0.0.1", avoid) }
 func (c *Core) RandomUser() string       { return engine.RandomUser() }
 func (c *Core) RandomPassword() string   { return engine.RandomPassword() }

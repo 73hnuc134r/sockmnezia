@@ -69,6 +69,14 @@ export interface ChainInfo {
 }
 
 /**
+ * DNSDefaults are the lookup servers desktop TUN mode uses when the settings name none (D56).
+ */
+export interface DNSDefaults {
+    "doh": string[] | null;
+    "direct_doh": string[] | null;
+}
+
+/**
  * DownloadProgress reports a running update download: bytes Done of Total (-1 unknown), then Verifying.
  */
 export interface DownloadProgress {
@@ -566,4 +574,15 @@ export interface VPNOptions {
      * ClosePorts closes the SOCKS/HTTP ports while the VPN runs (D45).
      */
     "close_ports"?: boolean;
+
+    /**
+     * Desktop TUN lookups (D56). DoH: the DNS-over-HTTPS servers asked through the chain (empty: the
+     * defaults). DirectDoH: the ones asked directly for the names of the rules that go direct (empty: the
+     * defaults); DirectDNSOff asks the chain for every name. IPv6: answers include IPv6 addresses (off: only
+     * IPv4, as the chain may not carry IPv6).
+     */
+    "doh"?: string[] | null;
+    "direct_doh"?: string[] | null;
+    "direct_dns_off"?: boolean;
+    "ipv6"?: boolean;
 }

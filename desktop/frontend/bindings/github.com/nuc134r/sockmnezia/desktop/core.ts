@@ -59,6 +59,13 @@ export function Countries(): $CancellablePromise<account$0.Country[] | null> {
     return $Call.ByID(1689750729);
 }
 
+/**
+ * DNSDefaults: the lookup servers TUN mode uses when none are set (shown as placeholders).
+ */
+export function DNSDefaults(): $CancellablePromise<engine$0.DNSDefaults> {
+    return $Call.ByID(3602627178);
+}
+
 export function DeleteChain(id: string): $CancellablePromise<void> {
     return $Call.ByID(99986035, id);
 }

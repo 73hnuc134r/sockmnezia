@@ -4,6 +4,18 @@ Each `## <version>` section becomes the GitHub release notes for the `desktop-v<
 (`tool/changelog.sh <version> desktop`). The Android app has its own changelog (`CHANGELOG.md`). Write for people
 using the app.
 
+## 0.1.21
+
+- TUN mode: names of sites your rules send directly are looked up directly too (by default with Yandex DNS),
+  so they get addresses that suit where you are and `geoip` rules match them. Everything else is still looked up
+  through the tunnel. Fixes direct sites that were slow or didn't open in TUN mode.
+- TUN mode: lookups answer with IPv4 addresses only, unless you turn IPv6 on. Sites with IPv6 no longer fail when
+  a server in the chain has no IPv6.
+- Settings → Local proxy: a new "Name lookups in TUN mode" section to choose the lookup servers for the tunnel and
+  for direct sites, turn direct lookups off, and allow IPv6.
+- TUN mode: updated geo files are picked up right away (before, the TUN service kept the old ones until the
+  next restart).
+
 ## 0.1.20
 
 - Linux TUN mode: servers given by a domain name connect again. The name was looked up through the tunnel that

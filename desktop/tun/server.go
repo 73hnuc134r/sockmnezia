@@ -9,6 +9,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 
 	"github.com/nuc134r/sockmnezia/core/geo"
@@ -45,6 +46,23 @@ type Service struct {
 	mu    sync.Mutex
 	inst  running
 	state saved
+	geo   string // geoStamp of the geo files the running instance loaded
+}
+
+// geoStamp identifies the geo files in dir (names, sizes, times): Xray reads them only when it starts, so
+// new files (the app updated them) need a restart even when the config is the same (D56).
+func geoStamp(dir string) string {
+	if dir == "" {
+		return ""
+	}
+	l, _ := os.ReadDir(dir)
+	var b strings.Builder
+	for _, f := range l {
+		if fi, err := f.Info(); err == nil && strings.HasSuffix(f.Name(), ".dat") {
+			fmt.Fprintf(&b, "%s:%d:%d;", f.Name(), fi.Size(), fi.ModTime().UnixNano())
+		}
+	}
+	return b.String()
 }
 
 func (s *Service) run(cfg []byte, geoDir string) (running, error) {
@@ -100,11 +118,13 @@ func (s *Service) applyLocked() error {
 			return err
 		}
 	}
+	stamp := geoStamp(s.state.GeoDir)
 	inst, err := s.run(cfg, s.state.GeoDir)
 	if err != nil {
 		return err
 	}
 	s.inst = inst
+	s.geo = stamp
 	return nil
 }
 
@@ -214,7 +234,8 @@ func (s *Service) startConfig(cfg []byte, geoDir string) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.state.Active && s.inst != nil && bytes.Equal([]byte(s.state.Config), cfg) && s.state.GeoDir == geoDir {
+	if s.state.Active && s.inst != nil && bytes.Equal([]byte(s.state.Config), cfg) && s.state.GeoDir == geoDir &&
+		s.geo == geoStamp(geoDir) {
 		return nil
 	}
 	prev := s.state

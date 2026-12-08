@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -46,6 +47,15 @@ type VPNOptions struct {
 	AppList    []string `json:"app_list,omitempty"` // Android package names
 	// ClosePorts closes the SOCKS/HTTP ports while the VPN runs (D45).
 	ClosePorts bool `json:"close_ports,omitempty"`
+
+	// Desktop TUN lookups (D56). DoH: the DNS-over-HTTPS servers asked through the chain (empty: the
+	// defaults). DirectDoH: the ones asked directly for the names of the rules that go direct (empty: the
+	// defaults); DirectDNSOff asks the chain for every name. IPv6: answers include IPv6 addresses (off: only
+	// IPv4, as the chain may not carry IPv6).
+	DoH          []string `json:"doh,omitempty"`
+	DirectDoH    []string `json:"direct_doh,omitempty"`
+	DirectDNSOff bool     `json:"direct_dns_off,omitempty"`
+	IPv6         bool     `json:"ipv6,omitempty"`
 }
 
 func defaultVPNOptions() VPNOptions {
@@ -55,6 +65,9 @@ func defaultVPNOptions() VPNOptions {
 var (
 	publicDNS = []string{"1.1.1.1", "8.8.8.8", "2606:4700:4700::1111", "2001:4860:4860::8888"}
 	dohURLs   = []string{"https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"}
+	// directDoHURLs answer the names of the sites that go direct (D56): Yandex DNS, whose certificate names its
+	// addresses, so the URLs need no lookup. Russian sites behind geo-aware DNS then get their Russian addresses.
+	directDoHURLs = []string{"https://77.88.8.8/dns-query", "https://77.88.8.1/dns-query"}
 	// The VPN's own addresses: a /30 and a /126 that nothing else uses.
 	vpnAddrs = []string{"10.233.233.1/30", "fd6d:6e7a:6973::1/126"}
 )
@@ -84,6 +97,29 @@ func validateVPN(v *VPNOptions) error {
 		}
 	default:
 		return &Error{Code: CodeInvalidSettings, Field: "vpn_dns", Detail: "unknown DNS mode"}
+	}
+	for _, l := range []struct {
+		list  *[]string
+		field string
+	}{{&v.DoH, "vpn_doh"}, {&v.DirectDoH, "vpn_direct_doh"}} {
+		var out []string
+		for _, u := range *l.list {
+			if u = strings.TrimSpace(u); u == "" {
+				continue
+			}
+			pu, err := url.Parse(u)
+			if err != nil || pu.Scheme != "https" || pu.Host == "" {
+				return &Error{Code: CodeInvalidSettings, Field: l.field, Detail: fmt.Sprintf("%q is not an https:// address", u)}
+			}
+			if _, err := netip.ParseAddr(pu.Hostname()); err != nil {
+				return &Error{Code: CodeInvalidSettings, Field: l.field, Detail: fmt.Sprintf("%q must use an IP address, not a name", u)}
+			}
+			if pu.Path == "" {
+				pu.Path = "/dns-query"
+			}
+			out = append(out, pu.String())
+		}
+		*l.list = out
 	}
 	switch v.LAN {
 	case VPNLANBypass, VPNLANTunnel:
@@ -207,7 +243,12 @@ func (e *Engine) vpnSpecLocked() *xrayconf.VPN {
 	if e.tun != nil {
 		// Desktop TUN: the system resolver points at the tun, so DNS is always answered over DoH there.
 		sys := e.tun.sys
-		return &xrayconf.VPN{MTU: vpnMTU, DoH: append([]string(nil), dohURLs...), System: &sys}
+		o := e.st.Options.VPN
+		v := &xrayconf.VPN{MTU: vpnMTU, DoH: orDefault(o.DoH, dohURLs), IPv4Only: !o.IPv6, System: &sys}
+		if !o.DirectDNSOff {
+			v.DirectDoH = orDefault(o.DirectDoH, directDoHURLs)
+		}
+		return v
 	}
 	if e.vpnFD < 0 {
 		return nil
@@ -217,6 +258,24 @@ func (e *Engine) vpnSpecLocked() *xrayconf.VPN {
 		v.DoH = append([]string(nil), dohURLs...)
 	}
 	return v
+}
+
+// DNSDefaults are the lookup servers desktop TUN mode uses when the settings name none (D56).
+type DNSDefaults struct {
+	DoH       []string `json:"doh"`
+	DirectDoH []string `json:"direct_doh"`
+}
+
+// DefaultDNS returns DNSDefaults.
+func DefaultDNS() DNSDefaults {
+	return DNSDefaults{DoH: append([]string(nil), dohURLs...), DirectDoH: append([]string(nil), directDoHURLs...)}
+}
+
+func orDefault(l, def []string) []string {
+	if len(l) == 0 {
+		l = def
+	}
+	return append([]string(nil), l...)
 }
 
 // Instance is a running proxy: Xray in this process (runner.Instance), or the desktop TUN service's.
