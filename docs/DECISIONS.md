@@ -710,3 +710,25 @@ Limits: domain rules in TUN mode still depend on sniffing (TLS SNI, HTTP Host, Q
 bare IP are matched by IP only. A direct rule listed after a proxy rule for the same name still gets the direct
 lookup (it has the name); its traffic follows rule order as before. Android's VPN mode is unchanged (it has its
 own DNS settings).
+
+## D57 · Stall check: servers that connect, then stop after the first kilobytes (2026-12-09)
+
+Filters on some networks let a connection to a foreign server start and then stop passing data after the first
+few kilobytes (often 16–20 KB per connection). The exit-IP check is a tiny request, so such a server tested fine
+while every page and download hung on it.
+
+After the exit-IP check passes, a test now downloads 128 KB through the same path (one new connection, like any
+request through the proxy) from `Options.StallURL` (default Cloudflare's speed-test download; any https URL that
+returns enough data works). Only a transfer that stops (no data for 7 s, before or during the answer) marks the
+result `stalled`; an error status, a refused connection, a short answer or a slow but moving download proves
+nothing about the path and passes, so an unreachable download host never fails a good server. The check ends
+2 s before the caller's deadline, so the result is always kept.
+
+A stalled result is its own error code and keeps the exit IP, country and time, so the apps show it apart from a
+failure: an amber "stalls" pill with the country, and the explanation in the tooltip (desktop) or on long press
+(Android). In a group test a stalled member counts as not answering; the group shows "stalls" only when no
+member answered properly.
+
+Limits: the cost is 128 KB per test (Test all over 30 servers is about 4 MB). Groups' live probes (Xray's burst
+observatory, HEAD requests) still don't see stalls, so a running group may keep using a stalled member; making the
+probes download would cost that traffic every few minutes per member, so it isn't done.

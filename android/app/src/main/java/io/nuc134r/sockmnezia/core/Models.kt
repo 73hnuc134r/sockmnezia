@@ -278,6 +278,9 @@ data class TestResult(
     val error: String? = null,
 ) {
     val ok: Boolean get() = error.isNullOrBlank() && ms > 0
+
+    /** Connected, but a bigger download stopped after the first kilobytes (throttling, D57); ip/ms are kept. */
+    val stalled: Boolean get() = error == "stalled"
 }
 
 /** Progress of an app update download. */

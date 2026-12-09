@@ -493,11 +493,12 @@ private fun RowMenu(menu: List<MenuAction>) {
 fun PingPill(last: TestResult?, testing: Boolean, onPrimary: Boolean = false, onTest: () -> Unit) {
     val country = last?.country?.takeIf { it.isNotBlank() }
     Box(
-        Modifier.pingGestures(last?.ip, enabled = !testing, onTest = onTest),
+        Modifier.pingGestures(last?.ip, enabled = !testing, onTest = onTest, note = if (last?.stalled == true) stringResource(R.string.err_stalled) else null),
     ) {
         when {
             testing -> CountryPing(null, null, text = stringResource(R.string.conn_testing), onPrimary = onPrimary)
             last == null -> {} // untested: nothing (Check in the ⋮ menu or Test all)
+            last.stalled -> CountryPing(country, null, stalled = true)
             !last.ok -> CountryPing(country, null, failed = true, text = stringResource(R.string.ping_failed))
             else -> CountryPing(country, last.ms, onPrimary = onPrimary)
         }

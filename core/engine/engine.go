@@ -818,14 +818,15 @@ func (e *Engine) ExitIP(ctx context.Context) (string, error) {
 // the geoip.dat country code for ip ("" if the database isn't downloaded or has no match).
 func (e *Engine) TestChain(ctx context.Context) (ip string, ms int64, country string, err error) {
 	e.mu.Lock()
-	if running, url, dir := e.inst, e.st.Options.ExitIPURL, e.GeoDir(); running != nil {
+	if running, url, dir, stall := e.inst, e.st.Options.ExitIPURL, e.GeoDir(), e.stallURL(); running != nil {
 		e.mu.Unlock()
 		t0 := time.Now()
 		ip, err = running.ExitIP(ctx, url)
 		if err != nil {
 			return "", 0, "", newErr(CodeNetwork, err)
 		}
-		return ip, time.Since(t0).Milliseconds(), geo.LookupCountry(dir, ip), nil
+		ms = time.Since(t0).Milliseconds()
+		return ip, ms, geo.LookupCountry(dir, ip), stallCheck(ctx, running.HTTPClient(0), stall, StallIdle)
 	}
 	c := e.activeChainLocked()
 	e.mu.Unlock()
@@ -864,7 +865,9 @@ func (e *Engine) TestSaved(ctx context.Context, chainID, serverID string) (ip st
 	// Remember it for the lists (a cancelled test leaves the previous result).
 	if ctx.Err() == nil {
 		r := TestResult{At: time.Now(), Ms: ms, IP: ip, Country: country}
-		if err != nil {
+		if isStalled(err) {
+			r.Error = CodeStalled // keeps where it exits: it connects, only bigger transfers stop
+		} else if err != nil {
 			r = TestResult{At: time.Now(), Error: Classify(err).Code}
 		}
 		e.mu.Lock()
@@ -881,7 +884,7 @@ func (e *Engine) TestSaved(ctx context.Context, chainID, serverID string) (ip st
 // testHops measures a request through c in a temporary in-process instance (no listening port).
 func (e *Engine) testHops(ctx context.Context, c *Chain) (ip string, ms int64, country string, err error) {
 	e.mu.Lock()
-	url, dir := e.st.Options.ExitIPURL, e.GeoDir()
+	url, dir, stall := e.st.Options.ExitIPURL, e.GeoDir(), e.stallURL()
 	hops, err := e.hopsLocked(c, e.amneziaConfigLocked())
 	e.mu.Unlock()
 	if err != nil {
@@ -892,7 +895,7 @@ func (e *Engine) testHops(ctx context.Context, c *Chain) (ip string, ms int64, c
 		return "", 0, "", Classify(err)
 	}
 	if len(paths) == 1 {
-		return testPath(ctx, paths[0], url, dir)
+		return testPath(ctx, paths[0], url, dir, stall)
 	}
 	// A group: every path at once, like the group's own probes; the result is the fastest that answered (the
 	// one "Fastest" would use), and an error only when none did (D50).
@@ -914,16 +917,20 @@ func (e *Engine) testHops(ctx context.Context, c *Chain) (ip string, ms int64, c
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			ip, ms, country, err := testPath(ctx, p, url, dir)
+			ip, ms, country, err := testPath(ctx, p, url, dir, stall)
 			results[n] = res{ip, country, ms, err}
 		}()
 	}
 	wg.Wait()
-	var best *res
+	var best, stalled *res
 	var firstErr error
 	for n := range results {
 		r := &results[n]
 		switch {
+		case isStalled(r.err): // connects but stalls: not usable, but say so when nothing better answered
+			if stalled == nil {
+				stalled = r
+			}
 		case r.err != nil:
 			if firstErr == nil {
 				firstErr = r.err
@@ -932,6 +939,9 @@ func (e *Engine) testHops(ctx context.Context, c *Chain) (ip string, ms int64, c
 			best = r
 		}
 	}
+	if best == nil && stalled != nil {
+		return stalled.ip, stalled.ms, stalled.country, stalled.err
+	}
 	if best == nil {
 		return "", 0, "", firstErr
 	}
@@ -939,7 +949,9 @@ func (e *Engine) testHops(ctx context.Context, c *Chain) (ip string, ms int64, c
 }
 
 // testPath measures one request through hops (no groups expected; a group would pick a random member).
-func testPath(ctx context.Context, hops []xrayconf.Hop, url, dir string) (ip string, ms int64, country string, err error) {
+// A path that answers the exit-IP check but stalls on a bigger download returns its ip, ms and country with a
+// CodeStalled error (D57).
+func testPath(ctx context.Context, hops []xrayconf.Hop, url, dir, stallURL string) (ip string, ms int64, country string, err error) {
 	cfg, err := xrayconf.BuildDialer(hops)
 	if err != nil {
 		return "", 0, "", Classify(err)
@@ -954,7 +966,8 @@ func testPath(ctx context.Context, hops []xrayconf.Hop, url, dir string) (ip str
 	if err != nil {
 		return "", 0, "", newErr(CodeNetwork, err)
 	}
-	return ip, time.Since(t0).Milliseconds(), geo.LookupCountry(dir, ip), nil
+	ms = time.Since(t0).Milliseconds()
+	return ip, ms, geo.LookupCountry(dir, ip), stallCheck(ctx, inst.HTTPClient(0), stallURL, StallIdle)
 }
 
 // PingCountry fetches a one-off Amnezia config for country and measures a request through the active chain

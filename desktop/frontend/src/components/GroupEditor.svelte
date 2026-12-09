@@ -96,7 +96,7 @@
           <span class="num">{i + 1}</span>
           <span class="grow ellipsis">{s?.name ?? sid}</span>
           {#if s}
-            <Ping cc={s.last && !s.last.error ? (s.last.country ?? "") : ""} ms={s.last?.ms ?? 0} error={s.last?.error ?? ""} testing={!!store.testing[`s:${s.id}`]} title={s.last?.ip ?? ""} ontest={() => store.test("", s.id)} />
+            <Ping cc={s.last && (!s.last.error || s.last.error === "stalled") ? (s.last.country ?? "") : ""} ms={s.last?.ms ?? 0} error={s.last?.error ?? ""} testing={!!store.testing[`s:${s.id}`]} title={s.last?.ip ?? ""} ontest={() => store.test("", s.id)} />
           {/if}
           <span class="ud">
             <button class="btn icon flat xs" title={t("move_up")} disabled={i === 0} onclick={() => move(i, i - 1)}><Icon name="up" size={16} /></button>

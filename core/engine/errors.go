@@ -45,6 +45,7 @@ const (
 	CodeChainAmneziaTwice     = "chain_amnezia_twice"
 	CodeHopNotChainable       = "hop_not_chainable" // UDP transport anywhere but the first hop; Field hop<N>
 	CodeNetwork               = "network"
+	CodeStalled               = "stalled" // a test connected, then data stopped (throttling, D57); the result keeps ip and ms
 	CodeInternal              = "internal"
 )
 

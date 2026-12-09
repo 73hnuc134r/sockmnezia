@@ -4,6 +4,12 @@ Each `## <version>` section becomes the GitHub release notes for the `desktop-v<
 (`tool/changelog.sh <version> desktop`). The Android app has its own changelog (`CHANGELOG.md`). Write for people
 using the app.
 
+## 0.1.22
+
+- Checking a server now also tells apart a server that connects but stops sending data after the first few
+  kilobytes (a common way connections get throttled): its pill shows "stalls" in amber instead of a time, and the
+  tooltip explains it. Such a server passes a quick check but pages and downloads hang on it.
+
 ## 0.1.21
 
 - TUN mode: names of sites your rules send directly are looked up directly too (by default with Yandex DNS),

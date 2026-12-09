@@ -74,6 +74,7 @@ type Options struct {
 	GeoAutoUpdate     bool   `json:"geo_auto_update"`         // weekly, scheduled by the app
 	LogLevel          string `json:"log_level"`               // warning by default
 	ExitIPURL         string `json:"exit_ip_url"`             // plain-text "what is my IP" endpoint
+	StallURL          string `json:"stall_url,omitempty"`     // download for the stall check (D57); "" = DefaultStallURL
 	RefreshAfterHrs   int    `json:"refresh_after_hrs"`       // re-fetch the Amnezia config on start when older (0 = never)
 	// Mode is ModeProxy or ModeVPN: what the app starts (the core runs whatever it is started with).
 	Mode string     `json:"mode,omitempty"`

@@ -60,6 +60,7 @@ fun errorText(ctx: Context, e: CoreError): String {
         "invalid_link" -> R.string.err_invalid_link
         "not_running" -> R.string.err_not_running
         "network" -> R.string.err_network
+        "stalled" -> R.string.err_stalled
         "geo_busy" -> R.string.err_geo_busy
         "json_only" -> R.string.err_json_only
         "update_invalid" -> R.string.err_update_invalid

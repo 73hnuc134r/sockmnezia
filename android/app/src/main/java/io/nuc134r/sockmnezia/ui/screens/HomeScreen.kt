@@ -151,6 +151,7 @@ fun HomeScreen(nav: NavController) {
                         country = status.chainCountries.getOrNull(i)?.takeIf { it.isNotBlank() } ?: h.country.takeIf { it.isNotBlank() },
                         ms = last?.takeIf { it.ok }?.ms,
                         failed = last != null && !last.ok,
+                        stalled = last?.stalled == true,
                         ip = last?.ip?.takeIf { it.isNotBlank() },
                         testing = sid != null && sid in testingHops,
                         onTest = sid?.let { id ->

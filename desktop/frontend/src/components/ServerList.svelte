@@ -71,7 +71,7 @@
   </button>
   {#if isOpen}
     {#each rows as s (s.id)}
-      {@const ping = { cc: s.last && !s.last.error ? (s.last.country ?? "") : "", ms: s.last?.ms ?? 0, error: s.last?.error ?? "", title: s.last?.ip ?? "" }}
+      {@const ping = { cc: s.last && (!s.last.error || s.last.error === "stalled") ? (s.last.country ?? "") : "", ms: s.last?.ms ?? 0, error: s.last?.error ?? "", title: s.last?.ip ?? "" }}
       {#if multi}
         {@const on = picked!.includes(s.id)}
         <label class="tr pick" class:active={on} class:off={!on && full}>

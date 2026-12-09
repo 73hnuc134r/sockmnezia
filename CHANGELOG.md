@@ -3,6 +3,12 @@
 Each `## <version>` section becomes the GitHub release notes for that tag (tool/changelog.sh) and is
 shown in the app's update card. Write for people using the app, not for developers.
 
+## 1.1.23
+
+- Checking a server now also tells apart a server that connects but stops sending data after the first few
+  kilobytes (a common way connections get throttled): its pill shows "stalls" in amber instead of a time, and a
+  long press explains it. Such a server passes a quick check but pages and downloads hang on it.
+
 ## 1.1.22
 
 - Servers is now its own tab. Tapping a server, chain or group no longer switches to it: use "Make current" in its

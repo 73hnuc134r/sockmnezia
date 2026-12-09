@@ -50,6 +50,8 @@ data class HopState(
     val country: String? = null,
     val ms: Long? = null,
     val failed: Boolean = false,
+    /** Connected, then a bigger download stopped (D57): shown apart from a failure. */
+    val stalled: Boolean = false,
     /** The last test's exit IP (long press on the pill), and how to test the hop again (tap); null: none. */
     val ip: String? = null,
     val onTest: (() -> Unit)? = null,
@@ -87,8 +89,12 @@ fun ChainStepper(hops: List<HopInfo>, modifier: Modifier = Modifier, state: (Int
                         CountryPing(
                             st.country ?: h.country.takeIf { it.isNotBlank() }, st.ms ?: h.inUseMs.takeIf { it > 0 },
                             failed = st.failed && !st.testing,
+                            stalled = st.stalled && !st.testing,
                             text = if (st.testing) stringResource(R.string.conn_testing) else null,
-                            modifier = Modifier.padding(start = 6.dp).pingGestures(st.ip, enabled = !st.testing, onTest = st.onTest),
+                            modifier = Modifier.padding(start = 6.dp).pingGestures(
+                                st.ip, enabled = !st.testing, onTest = st.onTest,
+                                note = if (st.stalled) stringResource(R.string.err_stalled) else null,
+                            ),
                         )
                     }
                     // A running group: the server new connections use ("Fastest") and how many answer (D50).

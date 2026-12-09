@@ -156,16 +156,26 @@ fun neutralPill(onPrimary: Boolean): Pair<Color, Color> =
  * [failed] tints it red (dimmed, so a list of failures doesn't shout). Nothing is drawn when there is neither a
  * country nor a value. */
 @Composable
-fun CountryPing(country: String?, ms: Long?, modifier: Modifier = Modifier, failed: Boolean = false, text: String? = null, onPrimary: Boolean = false) {
+fun CountryPing(country: String?, ms: Long?, modifier: Modifier = Modifier, failed: Boolean = false, text: String? = null, onPrimary: Boolean = false, stalled: Boolean = false) {
     val label = text ?: when {
+        stalled -> stringResource(R.string.ping_stalled)
         failed -> stringResource(R.string.location_ping_failed)
         ms != null && ms > 0 -> stringResource(R.string.conn_ping, ms.toInt())
         else -> null
     }
     if (country.isNullOrBlank() && label == null) return
     val (nbg, nfg) = neutralPill(onPrimary)
-    val bg = if (failed) MaterialTheme.colorScheme.error.copy(alpha = 0.16f) else nbg
-    val fg = if (failed) MaterialTheme.colorScheme.error else nfg
+    // Stalled (connects, then data stops: throttling, D57) in the warning colours, apart from a plain failure.
+    val bg = when {
+        stalled -> LocalLevels.current.warn
+        failed -> MaterialTheme.colorScheme.error.copy(alpha = 0.16f)
+        else -> nbg
+    }
+    val fg = when {
+        stalled -> LocalLevels.current.onWarn
+        failed -> MaterialTheme.colorScheme.error
+        else -> nfg
+    }
     Row(
         modifier.background(bg, RoundedCornerShape(8.dp)).padding(start = if (country.isNullOrBlank()) 8.dp else 4.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -233,13 +243,14 @@ fun rememberFabVisibility() = androidx.compose.runtime.remember { FabVisibility(
 /** A ping pill's gestures (D47): tap tests, long press shows the last test's exit IP in a snackbar. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun Modifier.pingGestures(ip: String?, enabled: Boolean = true, onTest: (() -> Unit)?): Modifier {
+fun Modifier.pingGestures(ip: String?, enabled: Boolean = true, onTest: (() -> Unit)?, note: String? = null): Modifier {
     val snackbar = io.nuc134r.sockmnezia.ui.LocalSnackbar.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val label = stringResource(R.string.exit_ip, ip.orEmpty())
+    // Long press: what the result means (note, e.g. why it stalls) and the exit IP.
+    val label = listOfNotNull(note, ip?.takeIf { it.isNotBlank() }?.let { stringResource(R.string.exit_ip, it) }).joinToString("\n")
     return this.clip(RoundedCornerShape(8.dp)).combinedClickable(
-        enabled = enabled && (onTest != null || !ip.isNullOrBlank()),
+        enabled = enabled && (onTest != null || label.isNotEmpty()),
         onClick = { onTest?.invoke() },
-        onLongClick = if (ip.isNullOrBlank()) null else ({ scope.launch { snackbar.showSnackbar(label, withDismissAction = true) } }),
+        onLongClick = if (label.isEmpty()) null else ({ scope.launch { snackbar.showSnackbar(label, withDismissAction = true) } }),
     )
 }

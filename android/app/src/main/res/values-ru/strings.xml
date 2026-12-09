@@ -186,6 +186,7 @@
     <string name="sort_ping">Пинг</string>
     <string name="ping_untested">— мс</string>
     <string name="ping_failed">ошибка</string>
+    <string name="ping_stalled">зависает</string>
     <string name="more_actions">Другие действия</string>
     <string name="chain_edit">Изменить</string>
     <string name="chain_phone">Этот телефон</string>
@@ -466,6 +467,7 @@
     <string name="err_invalid_link">Неверная ссылка на сервер.</string>
     <string name="err_not_running">Сначала запустите прокси.</string>
     <string name="err_network">Ошибка сети.</string>
+    <string name="err_stalled">Подключается, но данные перестают идти после первых килобайт: соединение с этим сервером, вероятно, замедляют. Страницы и загрузки будут зависать.</string>
     <string name="err_internal">Что-то пошло не так.</string>
     <plurals name="servers_count">
         <item quantity="one">%1$d сервер</item>

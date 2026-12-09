@@ -125,7 +125,7 @@ S = {  # key: (english, russian)
  "srv_saved": ("Server saved", "Сервер сохранён"),
  "test": ("Test", "Проверить"), "test_all": ("Test all", "Проверить все"),
  "sort_name": ("Name", "Имя"), "sort_ping": ("Ping", "Пинг"),
- "ping_untested": ("— ms", "— мс"), "ping_failed": ("failed", "ошибка"),
+ "ping_untested": ("— ms", "— мс"), "ping_failed": ("failed", "ошибка"), "ping_stalled": ("stalls", "зависает"),
  "more_actions": ("More actions", "Другие действия"),
  "chain_edit": ("Edit", "Изменить"),
  "chain_phone": ("This phone", "Этот телефон"), "chain_internet": ("Internet", "Интернет"), "chain_exit": ("exit", "выход"),
@@ -330,6 +330,7 @@ S = {  # key: (english, russian)
  "err_invalid_link": ("Not a valid server link.", "Неверная ссылка на сервер."),
  "err_not_running": ("Start the proxy first.", "Сначала запустите прокси."),
  "err_network": ("Network error.", "Ошибка сети."),
+ "err_stalled": ("Connects, but data stops after the first few kilobytes: the connection to this server is probably being throttled. Pages and downloads will hang.", "Подключается, но данные перестают идти после первых килобайт: соединение с этим сервером, вероятно, замедляют. Страницы и загрузки будут зависать."),
  "err_internal": ("Something went wrong.", "Что-то пошло не так."),
 }
 

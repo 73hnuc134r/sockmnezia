@@ -103,7 +103,7 @@
   /** The chain's protocols, e.g. "VLESS · Trojan". */
   const protos = (c: engine.ChainInfo) =>
     [...new Set((c.hops ?? []).filter((h) => h.protocol).map((h) => (h.protocol === "shadowsocks" ? "SS" : h.protocol!.toUpperCase())))].join(" · ");
-  const exitCC = (l?: engine.TestResult | null) => (l && !l.error ? (l.country ?? "") : "");
+  const exitCC = (l?: engine.TestResult | null) => (l && (!l.error || l.error === "stalled") ? (l.country ?? "") : "");
 
   // Interleaved by entry host, so tests running at once go to different servers: several TLS handshakes to one
   // server name in a burst can make DPI freeze it (D45; the core also gives each host one test at a time).
@@ -214,7 +214,7 @@
               <span class="pl sub"><Tag text={t("d_group_size", g.members?.length ?? 0)} tone="blue" /><Tag text={t(strategyKey(g.strategy))} />
                 <span class="dim ellipsis">{(g.members ?? []).map((m) => m.name).join(" · ")}</span></span>
               <span></span>
-              <span class="pg"><Ping cc={g.last && !g.last.error ? (g.last.country ?? "") : ""} ms={g.last?.ms ?? 0} error={g.last?.error ?? ""} testing={!!store.testing[`c:group:${g.id}`]} title={g.last?.ip ?? ""} ontest={() => store.test(`group:${g.id}`, "")} /></span>
+              <span class="pg"><Ping cc={g.last && (!g.last.error || g.last.error === "stalled") ? (g.last.country ?? "") : ""} ms={g.last?.ms ?? 0} error={g.last?.error ?? ""} testing={!!store.testing[`c:group:${g.id}`]} title={g.last?.ip ?? ""} ontest={() => store.test(`group:${g.id}`, "")} /></span>
               <button class="btn icon flat mn" title={t("more_actions")} onclick={(e) => openMenu("group", g.id, e)}><Icon name="more" size={18} /></button>
             </div>
           {/each}

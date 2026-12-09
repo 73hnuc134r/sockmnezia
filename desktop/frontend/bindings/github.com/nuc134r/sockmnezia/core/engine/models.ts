@@ -289,6 +289,11 @@ export interface Options {
     "exit_ip_url": string;
 
     /**
+     * download for the stall check (D57); "" = DefaultStallURL
+     */
+    "stall_url"?: string;
+
+    /**
      * re-fetch the Amnezia config on start when older (0 = never)
      */
     "refresh_after_hrs": number;
