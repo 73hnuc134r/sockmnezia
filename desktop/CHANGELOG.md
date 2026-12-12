@@ -4,6 +4,12 @@ Each `## <version>` section becomes the GitHub release notes for the `desktop-v<
 (`tool/changelog.sh <version> desktop`). The Android app has its own changelog (`CHANGELOG.md`). Write for people
 using the app.
 
+## 0.2.1
+
+- Windows: "System proxy" mode still failed with "The parameter is incorrect" in 0.2.0. The app now leaves out the
+  IPv6 entries Windows can't take, and if Windows still refuses, sets the proxy with a shorter list of addresses
+  that skip it. If it fails anyway, the message says which setting Windows refused.
+
 ## 0.2.0
 
 - Windows: "System proxy" mode could fail with "The parameter is incorrect" and leave the system settings unchanged.

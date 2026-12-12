@@ -85,8 +85,23 @@ func (winProxy) Save() (map[string]string, error) {
 	}, nil
 }
 
+// SetHTTP sets the proxy with the bypass list; when Windows refuses the call as invalid it tries again with a
+// shorter bypass list, then none, so the proxy is set even if Windows dislikes an entry (D42).
 func (winProxy) SetHTTP(hostport string, bypass []string) error {
-	return setPerConn(proxyTypeDirect|proxyTypeProxy, hostport, winBypass(bypass), "")
+	var first error
+	for _, b := range []string{winBypass(bypass), "<local>;localhost;127.*", ""} {
+		err := setPerConn(proxyTypeDirect|proxyTypeProxy, hostport, b, "")
+		if err == nil {
+			return nil
+		}
+		if first == nil {
+			first = err
+		}
+		if !errors.Is(err, windows.ERROR_INVALID_PARAMETER) {
+			break
+		}
+	}
+	return first
 }
 
 // Restore puts back what Save returned (or, from versions before D42, the registry values they saved).
@@ -140,7 +155,12 @@ func setPerConn(flags uint32, server, bypass, pac string) error {
 		if err == nil || errors.Is(err, windows.ERROR_SUCCESS) {
 			err = errors.New("failed")
 		}
-		return fmt.Errorf("InternetSetOption: %w", err)
+		// dwOptionError names the option Windows refused (an index into opts).
+		name := "option"
+		if i := int(list.optionError); i >= 0 && i < len(opts) {
+			name = map[uint32]string{perConnFlags: "flags", perConnServer: "server", perConnBypass: "bypass list", perConnAutoURL: "auto-config URL"}[opts[i].option]
+		}
+		return fmt.Errorf("InternetSetOption (%s): %w", name, err)
 	}
 	refreshInet()
 	return nil
@@ -164,7 +184,8 @@ func winBypass(l []string) string {
 				out = append(out, "172."+strconv.Itoa(i)+".*")
 			}
 		default:
-			if !strings.Contains(b, "/") {
+			// No CIDRs, and no IPv6 addresses: WinINET's bypass syntax has no plain form for them.
+			if !strings.Contains(b, "/") && !strings.Contains(b, ":") {
 				out = append(out, b)
 			}
 		}
