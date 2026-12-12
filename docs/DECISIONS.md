@@ -436,6 +436,9 @@ change `Connections\DefaultConnectionSettings`, which the Settings app, Edge, Ch
 went direct. The desktop now uses `InternetSetOption(INTERNET_OPTION_PER_CONNECTION_OPTION)` on the LAN
 connection (flags, server, bypass, auto-config URL), as v2rayN does, and `InternetQueryOption` to save the
 previous settings; settings saved in the old registry form are still restored. Not yet verified on Windows.
+Only options that have a value are passed (2026-12-12): with an empty auto-config URL (and no PAC in use) Windows
+refused the whole call with ERROR_INVALID_PARAMETER; v2rayN and clash's sysproxy pass flags, server and bypass
+only. A server string left behind on restore is harmless while the flags say direct.
 
 ## D43 · Material 3 redesign: seeded teal, islands, thumb row (2026-11-28)
 

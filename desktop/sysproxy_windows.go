@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"runtime"
 	"strconv"
 	"strings"
@@ -65,7 +66,7 @@ func (winProxy) Save() (map[string]string, error) {
 	r, _, err := internetQueryOption.Call(0, optPerConnection, uintptr(unsafe.Pointer(&list)), uintptr(unsafe.Pointer(&size)))
 	runtime.KeepAlive(opts)
 	if r == 0 {
-		return nil, err
+		return nil, fmt.Errorf("InternetQueryOption: %w", err)
 	}
 	str := func(o *perConnOption) string {
 		p := *(**uint16)(unsafe.Pointer(&o.value)) // LPWSTR from GlobalAlloc
@@ -118,11 +119,17 @@ func setPerConn(flags uint32, server, bypass, pac string) error {
 		keep = append(keep, p)
 		return uintptr(unsafe.Pointer(p))
 	}
-	opts := []perConnOption{
-		{option: perConnFlags, value: uintptr(flags)},
-		{option: perConnServer, value: ptr(server)},
-		{option: perConnBypass, value: ptr(bypass)},
-		{option: perConnAutoURL, value: ptr(pac)},
+	// Only the options that have a value, as v2rayN and clash's sysproxy do: an empty auto-config URL (or
+	// server) is refused with ERROR_INVALID_PARAMETER. A server left from before is harmless while the flags
+	// don't include PROXY_TYPE_PROXY.
+	opts := []perConnOption{{option: perConnFlags, value: uintptr(flags)}}
+	for _, o := range []struct {
+		id uint32
+		v  string
+	}{{perConnServer, server}, {perConnBypass, bypass}, {perConnAutoURL, pac}} {
+		if o.v != "" {
+			opts = append(opts, perConnOption{option: o.id, value: ptr(o.v)})
+		}
 	}
 	list := perConnList{optionCount: uint32(len(opts)), options: &opts[0]}
 	list.size = uint32(unsafe.Sizeof(list))
@@ -131,9 +138,9 @@ func setPerConn(flags uint32, server, bypass, pac string) error {
 	runtime.KeepAlive(keep)
 	if r == 0 {
 		if err == nil || errors.Is(err, windows.ERROR_SUCCESS) {
-			err = errors.New("InternetSetOption failed")
+			err = errors.New("failed")
 		}
-		return err
+		return fmt.Errorf("InternetSetOption: %w", err)
 	}
 	refreshInet()
 	return nil
