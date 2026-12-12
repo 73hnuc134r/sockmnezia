@@ -4,7 +4,7 @@ Each `## <version>` section becomes the GitHub release notes for the `desktop-v<
 (`tool/changelog.sh <version> desktop`). The Android app has its own changelog (`CHANGELOG.md`). Write for people
 using the app.
 
-## 0.1.23
+## 0.2.0
 
 - Windows: "System proxy" mode could fail with "The parameter is incorrect" and leave the system settings unchanged.
 
