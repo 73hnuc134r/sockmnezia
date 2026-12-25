@@ -4,6 +4,13 @@ Each `## <version>` section becomes the GitHub release notes for the `desktop-v<
 (`tool/changelog.sh <version> desktop`). The Android app has its own changelog (`CHANGELOG.md`). Write for people
 using the app.
 
+## 0.2.2
+
+- System proxy mode: traffic that apps sent through the system proxy wasn't counted, so the live speed showed
+  0 B/s and nothing was recorded in Statistics. It's counted now.
+- System proxy mode: if Windows (or the desktop) refused the proxy settings once, for example right after boot,
+  the app never tried again. It now retries every 30 seconds until it works.
+
 ## 0.2.1
 
 - Windows: "System proxy" mode still failed with "The parameter is incorrect" in 0.2.0. The app now leaves out the

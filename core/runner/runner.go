@@ -250,7 +250,8 @@ func (i *Instance) Traffic() (up, down int64) {
 	if m == nil {
 		return 0, 0
 	}
-	for _, tag := range []string{"socks-in", "http-in", "tun-in"} { // xrayconf.TagSocksIn, TagHTTPIn, TagTunIn
+	// xrayconf.TagSocksIn, TagHTTPIn, TagTunIn, TagSysProxyIn (the desktop's system-proxy port)
+	for _, tag := range []string{"socks-in", "http-in", "tun-in", "sysproxy-in"} {
 		if c := m.GetCounter("inbound>>>" + tag + ">>>traffic>>>uplink"); c != nil {
 			up += c.Value()
 		}

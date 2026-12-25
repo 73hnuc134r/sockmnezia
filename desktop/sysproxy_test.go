@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"path/filepath"
 	"testing"
 
@@ -10,6 +11,7 @@ import (
 type fakeOS struct {
 	cur   map[string]string
 	calls []string
+	fail  error // SetHTTP fails with it while set
 }
 
 func (f *fakeOS) Save() (map[string]string, error) {
@@ -20,6 +22,10 @@ func (f *fakeOS) Save() (map[string]string, error) {
 	return m, nil
 }
 func (f *fakeOS) SetHTTP(hp string, _ []string) error {
+	if f.fail != nil {
+		f.calls = append(f.calls, "fail")
+		return f.fail
+	}
 	f.cur = map[string]string{"mode": "http", "addr": hp}
 	f.calls = append(f.calls, "http")
 	return nil
@@ -77,5 +83,23 @@ func TestSysProxyFailClosed(t *testing.T) {
 	s4.Sync(engine.Status{})
 	if osp.cur["mode"] != "none" {
 		t.Fatalf("left applied with the mode off: %v", osp.cur)
+	}
+}
+
+// A change that failed (e.g. at boot, before the OS is ready) is tried again after a while, not every second.
+func TestSysProxyRetry(t *testing.T) {
+	osp := &fakeOS{cur: map[string]string{"mode": "none"}, fail: errors.New("not ready")}
+	s := &sysProxy{os: osp, file: filepath.Join(t.TempDir(), "sysproxy-restore.json")}
+	on := engine.Status{SystemProxy: engine.SystemProxyOn, SystemProxyPort: 18080}
+	s.Sync(on)
+	s.Sync(on)
+	if len(osp.calls) != 1 || s.err == nil {
+		t.Fatalf("retried at once: %v %v", osp.calls, s.err)
+	}
+	osp.fail = nil
+	s.failAt = s.failAt.Add(-sysProxyRetry)
+	s.Sync(on)
+	if s.err != nil || osp.cur["mode"] != "http" || s.applied != engine.SystemProxyOn {
+		t.Fatalf("not retried: %v %v %v", osp.calls, s.err, osp.cur)
 	}
 }

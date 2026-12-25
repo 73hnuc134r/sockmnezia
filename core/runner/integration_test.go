@@ -671,3 +671,27 @@ func TestPriorityGroup(t *testing.T) {
 		t.Fatalf("first down: %q", got)
 	}
 }
+
+// Traffic through the desktop's system-proxy port is counted like any other inbound's (the desktop's live
+// speed and statistics read it).
+func TestSystemProxyTraffic(t *testing.T) {
+	target := httpTarget(t, "hello-system")
+	mainPort, _ := upstream(t, "tcp", map[string]string{"target.test": fmt.Sprintf("127.0.0.1:%d", target)})
+	relayPort, _ := upstream(t, "xhttp", nil)
+	sys := freePort(t)
+	c := startClient(t, xrayconf.Spec{Hops: []xrayconf.Hop{xrayconf.AmneziaHop(amneziaConfig(mainPort, relayPort))}, SystemProxyPort: sys})
+	pu, _ := url.Parse(fmt.Sprintf("http://127.0.0.1:%d", sys))
+	hc := &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{Proxy: http.ProxyURL(pu), DisableKeepAlives: true}}
+	resp, err := hc.Get("http://target.test/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if string(b) != "hello-system" {
+		t.Fatalf("got %q", b)
+	}
+	if up, down := c.inst.Traffic(); up == 0 || down == 0 {
+		t.Errorf("traffic counters: %d/%d", up, down)
+	}
+}

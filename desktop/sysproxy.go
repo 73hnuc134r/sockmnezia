@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"sync"
+	"time"
 
 	"github.com/nuc134r/sockmnezia/core/engine"
 )
@@ -44,8 +45,12 @@ type sysProxy struct {
 	applied string // "" or engine.SystemProxyOn
 	port    int
 	err     error
-	failed  string // the mode:port that failed (not retried until it changes)
+	failed  string    // the mode:port that failed (retried after sysProxyRetry, or when it changes)
+	failAt  time.Time // when it failed
 }
+
+// sysProxyRetry: a failed change is tried again this often (at boot the OS may not be ready the first time).
+const sysProxyRetry = 30 * time.Second
 
 func newSysProxy(e *engine.Engine, dir string) *sysProxy {
 	s := &sysProxy{e: e, os: platformProxy(), file: filepath.Join(dir, "sysproxy-restore.json")}
@@ -74,7 +79,7 @@ func (s *sysProxy) Sync(st engine.Status) {
 	if s.applied != "" {
 		cur = fmt.Sprintf("%s:%d", s.applied, s.port)
 	}
-	if key == cur || (s.err != nil && key == s.failed) {
+	if key == cur || (s.err != nil && key == s.failed && time.Since(s.failAt) < sysProxyRetry) {
 		return // done, or failing: don't retry the platform every second
 	}
 	want := ""
@@ -82,7 +87,7 @@ func (s *sysProxy) Sync(st engine.Status) {
 		want = st.SystemProxy
 	}
 	if s.err = s.applyLocked(want, st.SystemProxyPort); s.err != nil {
-		s.failed = key
+		s.failed, s.failAt = key, time.Now()
 	} else {
 		s.failed = ""
 	}
